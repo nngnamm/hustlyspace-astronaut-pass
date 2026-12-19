@@ -44,10 +44,10 @@ interface OnboardingFlowProps {
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
 
-const TELEMETRY_STEPS = [
-  '1. Quét cấu trúc PDF 2 cột & kiểm tra HTTP link GitHub...',
-  '2. Gemini AI bóc tách kỹ năng có trích dẫn nguyên văn...',
-  '3. Tính toán ghép bù trừ ghế trống & điểm uy tín Bayes...',
+const LOADING_STEPS = [
+  'Đang đọc nội dung CV...',
+  'Đang phân tích kỹ năng & xác thực liên kết...',
+  'Đang tìm Phi thuyền & Nhiệm vụ phù hợp...',
 ] as const;
 
 export function OnboardingFlow({
@@ -76,7 +76,7 @@ export function OnboardingFlow({
     }
 
     const stepTimer = window.setInterval(() => {
-      setStepIndex((prev) => (prev < TELEMETRY_STEPS.length - 1 ? prev + 1 : prev));
+      setStepIndex((prev) => (prev < LOADING_STEPS.length - 1 ? prev + 1 : prev));
     }, 1300);
 
     const coldStartTimer = window.setTimeout(() => {
@@ -96,11 +96,11 @@ export function OnboardingFlow({
 
     const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
     if (!isPdf) {
-      setLocalError('Chỉ hỗ trợ định dạng PDF (.pdf). Vui lòng chọn lại tệp CV hợp lệ.');
+      setLocalError('Chỉ hỗ trợ tệp PDF (.pdf).');
       return;
     }
     if (file.size > MAX_PDF_BYTES) {
-      setLocalError('Tệp PDF vượt quá giới hạn 5MB. Vui lòng nén nhẹ hoặc chọn CV khác.');
+      setLocalError('Tệp PDF vượt quá 5MB.');
       return;
     }
 
@@ -132,7 +132,7 @@ export function OnboardingFlow({
     e.preventDefault();
     setLocalError(null);
     if (!selectedFile && !selectedSampleId) {
-      setLocalError('Vui lòng tải lên tệp CV PDF hoặc chọn 1 trong 3 CV mẫu phía dưới.');
+      setLocalError('Vui lòng tải CV PDF hoặc chọn 1 CV mẫu.');
       return;
     }
     await onSubmit({
@@ -149,19 +149,13 @@ export function OnboardingFlow({
     <div>
       <section className="page-opener">
         <div className="container">
-          <span className="eyebrow" style={{ marginBottom: '10px' }}>
+          <span className="eyebrow" style={{ marginBottom: '8px' }}>
             <span className="eyebrow__dot" />
-            Bước 01 · 1-Click AI Onboarding
+            Bước 01 · Nạp CV
           </span>
-          <div className="page-opener__grid">
-            <h1 className="display-page">
-              Thay thế form 12 bước bằng <span className="text-coral">1 lần tải CV</span>
-            </h1>
-            <p className="page-opener__lede">
-              Tải CV PDF (hỗ trợ cả CV 2 cột Canva &amp; bản ảnh scan) hoặc chọn nhanh CV mẫu — AI
-              bóc tách kỹ năng có trích dẫn, xác thực link GitHub và ghép ngay Phi thuyền phù hợp.
-            </p>
-          </div>
+          <h1 className="display-page">
+            Tạo <span className="text-coral">Astronaut Pass</span>
+          </h1>
         </div>
       </section>
 
@@ -169,26 +163,14 @@ export function OnboardingFlow({
         <div className="container">
           <form onSubmit={handleSubmit}>
             <div className="onboarding-grid">
-              {/* Left Panel: PDF Upload + 1-Click Samples */}
+              {/* Left Panel: Spacious PDF Dropzone + Compact 1-Click Samples */}
               <div className="surface-card panel">
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
-                  }}
-                >
-                  <div>
-                    <h2 className="heading-card">1. Tải CV PDF của bạn</h2>
-                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '3px' }}>
-                      Tự động ẩn số điện thoại PII trước khi phân tích
-                    </p>
-                  </div>
+                <div className="card-top-row" style={{ alignItems: 'center' }}>
+                  <h2 className="heading-card">Tải CV PDF</h2>
                   <span className="badge badge--neutral mono">PDF ≤ 5MB</span>
                 </div>
 
-                {/* Dropzone */}
+                {/* Spacious Dropzone */}
                 <div
                   className={`dropzone ${isDragging ? 'dropzone--drag' : ''} ${
                     selectedFile ? 'dropzone--filled' : ''
@@ -233,16 +215,13 @@ export function OnboardingFlow({
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '8px',
+                          gap: '6px',
                           fontSize: '12.5px',
                           color: 'var(--emerald)',
                         }}
                       >
                         <CheckCircle2 size={14} aria-hidden="true" />
-                        <span>
-                          {formatFileSize(selectedFile.size)} · Sẵn sàng trích xuất &amp; xác thực
-                          link
-                        </span>
+                        <span>{formatFileSize(selectedFile.size)} · Đã sẵn sàng</span>
                       </div>
                       <button
                         type="button"
@@ -255,144 +234,105 @@ export function OnboardingFlow({
                         }}
                       >
                         <X size={13} aria-hidden="true" />
-                        Chọn tệp khác
+                        Đổi tệp
                       </button>
                     </>
                   ) : (
                     <>
-                      <div className="dropzone__title">
-                        Kéo thả tệp CV PDF vào đây hoặc bấm để chọn tệp
-                      </div>
-                      <div className="dropzone__hint">
-                        Hỗ trợ CV tiếng Việt &amp; tiếng Anh · Bố cục 2 cột Canva/Figma · PDF scan
-                        ảnh
-                      </div>
+                      <div className="dropzone__title">Kéo thả CV PDF hoặc bấm để chọn</div>
+                      <div className="dropzone__hint">Hỗ trợ tiếng Việt &amp; tiếng Anh</div>
                     </>
                   )}
                 </div>
 
-                {/* Divider */}
-                <div className="sample-divider">
-                  Trải nghiệm 1-Click với CV mẫu (dành cho Giám khảo)
-                </div>
+                {/* Compact 1-Click Sample Buttons */}
+                <div className="sample-divider">Hoặc dùng CV mẫu</div>
 
-                {/* 3 Sample CV Cards */}
-                <div className="sample-grid">
+                <div className="sample-pills">
                   {samples.map((sample) => {
                     const isSelected = selectedSampleId === sample.sample_id;
+                    const shortName = sample.label.split('—')[0].trim();
                     return (
                       <button
                         key={sample.sample_id}
                         type="button"
                         disabled={isSubmitting}
-                        className="sample-card"
+                        className="sample-pill"
                         aria-pressed={isSelected}
+                        title={`${sample.label} — ${sample.short_bio}`}
                         onClick={() => handleSelectSample(sample.sample_id)}
                       >
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '8px',
-                          }}
-                        >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                           <span className={`role-pill ${ROLE_META[sample.role].toneClass}`}>
                             {sample.role}
                           </span>
-                          {isSelected && (
-                            <CheckCircle2
-                              size={16}
-                              style={{ color: 'var(--coral)' }}
-                              aria-hidden="true"
-                            />
-                          )}
+                          <span className="sample-pill__name">{shortName}</span>
                         </div>
-                        <div className="sample-card__name">{sample.label}</div>
-                        <p className="sample-card__bio">{sample.short_bio}</p>
-                        <span
-                          className="mono"
-                          style={{
-                            fontSize: '11px',
-                            color: isSelected ? 'var(--coral)' : 'var(--text-muted)',
-                          }}
-                        >
-                          {isSelected ? 'Đã chọn · 0 token AI' : 'Chọn nhanh →'}
-                        </span>
+                        {isSelected && (
+                          <CheckCircle2
+                            size={15}
+                            style={{ color: 'var(--coral)', flexShrink: 0 }}
+                            aria-hidden="true"
+                          />
+                        )}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Right Panel: Exact Backend Enum Selectors */}
+              {/* Right Panel: Clean Pill Toggles + Primary CTA */}
               <div className="surface-card panel">
-                <div>
-                  <h2 className="heading-card">2. Mục tiêu &amp; Quỹ thời gian</h2>
-                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '3px' }}>
-                    Đồng bộ nhịp độ cam kết để lọc đội cùng tần số
-                  </p>
-                </div>
+                <h2 className="heading-card">Mục tiêu &amp; Thời gian</h2>
 
-                {/* Goal Selector (try_hard | explore) */}
+                {/* Goal Pill Toggles */}
                 <div className="field">
-                  <span className="field__label">Mục tiêu tham gia (goal)</span>
+                  <span className="field__label">Mục tiêu</span>
                   <div className="pill-group" role="group" aria-label="Chọn mục tiêu">
                     <button
                       type="button"
-                      className="choice-tile"
+                      className="chip"
                       disabled={isSubmitting}
                       aria-pressed={goal === 'try_hard'}
                       onClick={() => setGoal('try_hard')}
                     >
-                      <span className="choice-tile__title">
-                        <Flame size={15} className="text-coral" aria-hidden="true" />
-                        Try-hard lấy giải
-                      </span>
-                      <span className="choice-tile__sub">Kỷ luật tiến độ, mục tiêu giải thưởng</span>
+                      <Flame size={13} aria-hidden="true" />
+                      Try-hard
                     </button>
-
                     <button
                       type="button"
-                      className="choice-tile"
+                      className="chip"
                       disabled={isSubmitting}
                       aria-pressed={goal === 'explore'}
                       onClick={() => setGoal('explore')}
                     >
-                      <span className="choice-tile__title">
-                        <Sprout size={15} style={{ color: 'var(--emerald)' }} aria-hidden="true" />
-                        Trải nghiệm học hỏi
-                      </span>
-                      <span className="choice-tile__sub">Cọ xát thực tế, mở rộng kết nối</span>
+                      <Sprout size={13} aria-hidden="true" />
+                      Trải nghiệm
                     </button>
                   </div>
                 </div>
 
-                {/* Hours per week Selector (lt5 | 5_10 | gt10) */}
+                {/* Time Pill Toggles */}
                 <div className="field">
-                  <span className="field__label">Quỹ thời gian mỗi tuần (hours_per_week)</span>
+                  <span className="field__label">Quỹ thời gian / tuần</span>
                   <div className="pill-group" role="group" aria-label="Chọn quỹ thời gian">
                     {(
                       [
-                        { value: 'lt5', label: '< 5h/tuần', sub: 'Nhẹ nhàng' },
-                        { value: '5_10', label: '5–10h/tuần', sub: 'Cân bằng' },
-                        { value: 'gt10', label: '> 10h/tuần', sub: 'Chạy sprint' },
+                        { value: 'lt5', label: '< 5h/tuần' },
+                        { value: '5_10', label: '5–10h/tuần' },
+                        { value: 'gt10', label: '> 10h/tuần' },
                       ] as const
                     ).map((opt) => (
                       <button
                         key={opt.value}
                         type="button"
-                        className="choice-tile"
-                        style={{ minWidth: '100px' }}
+                        className="chip"
                         disabled={isSubmitting}
                         aria-pressed={hoursPerWeek === opt.value}
                         onClick={() => setHoursPerWeek(opt.value)}
                       >
-                        <span className="choice-tile__title">
-                          <Clock size={13} aria-hidden="true" />
-                          {opt.label}
-                        </span>
-                        <span className="choice-tile__sub">{opt.sub}</span>
+                        <Clock size={12} aria-hidden="true" />
+                        {opt.label}
                       </button>
                     ))}
                   </div>
@@ -402,14 +342,16 @@ export function OnboardingFlow({
                 {(localError || error) && (
                   <div className="error-box" role="alert">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700 }}>
-                      <AlertTriangle size={16} aria-hidden="true" />
+                      <AlertTriangle size={15} aria-hidden="true" />
                       <span>
                         {error?.errorCode === 'RATE_LIMIT_EXCEEDED'
-                          ? 'Đã chạm giới hạn lượt phân tích AI trực tiếp'
+                          ? 'Đã chạm giới hạn lượt phân tích'
                           : 'Không thể xử lý CV'}
                       </span>
                     </div>
-                    <p style={{ fontSize: '12.5px', lineHeight: 1.5 }}>{localError || error?.message}</p>
+                    <p style={{ fontSize: '12.5px', lineHeight: 1.45 }}>
+                      {localError || error?.message}
+                    </p>
                     {error?.errorCode === 'RATE_LIMIT_EXCEEDED' && samples.length > 0 && (
                       <button
                         type="button"
@@ -418,16 +360,16 @@ export function OnboardingFlow({
                         onClick={() => handleSelectSample(samples[0].sample_id)}
                       >
                         <Sparkles size={13} aria-hidden="true" />
-                        Chọn ngay CV mẫu 1-Click (không giới hạn)
+                        Dùng CV mẫu
                       </button>
                     )}
                   </div>
                 )}
 
-                {/* 3-Step Telemetry Loader */}
+                {/* Compact Progress Loader */}
                 {isSubmitting && (
                   <div className="loader-box" role="status" aria-live="polite">
-                    {TELEMETRY_STEPS.map((label, idx) => {
+                    {LOADING_STEPS.map((label, idx) => {
                       const isDone = idx < stepIndex;
                       const isActive = idx === stepIndex;
                       return (
@@ -438,14 +380,14 @@ export function OnboardingFlow({
                           }`}
                         >
                           {isDone ? (
-                            <CheckCircle2 size={15} aria-hidden="true" />
+                            <CheckCircle2 size={14} aria-hidden="true" />
                           ) : isActive ? (
-                            <Loader2 size={15} className="spin text-coral" aria-hidden="true" />
+                            <Loader2 size={14} className="spin text-coral" aria-hidden="true" />
                           ) : (
                             <span
                               style={{
-                                width: '7px',
-                                height: '7px',
+                                width: '6px',
+                                height: '6px',
                                 borderRadius: '999px',
                                 backgroundColor: 'var(--border-hover)',
                                 marginInline: '4px',
@@ -458,13 +400,13 @@ export function OnboardingFlow({
                     })}
                     {showColdStartNote && (
                       <div className="cold-start-note">
-                        Động cơ máy chủ đang khởi động lại (cold-start), vui lòng chờ thêm vài giây...
+                        Máy chủ đang khởi động lại, vui lòng chờ thêm vài giây...
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* Primary Coral-Rose CTA */}
+                {/* Primary Action */}
                 <button
                   type="submit"
                   className="btn btn--primary btn--lg"
@@ -474,28 +416,20 @@ export function OnboardingFlow({
                   {isSubmitting ? (
                     <>
                       <Loader2 size={17} className="spin" aria-hidden="true" />
-                      Đang khởi tạo Astronaut Pass...
+                      Đang tạo Pass...
                     </>
                   ) : (
                     <>
-                      <Sparkles size={17} aria-hidden="true" />
-                      Khởi tạo Astronaut Pass &amp; Quét Radar
+                      Tạo Astronaut Pass
                       <ArrowRight size={17} aria-hidden="true" />
                     </>
                   )}
                 </button>
 
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '7px',
-                    fontSize: '12px',
-                    color: 'var(--text-muted)',
-                  }}
-                >
+                {/* Single Subtle 1-Line Privacy Note */}
+                <div className="privacy-line">
                   <ShieldCheck size={14} style={{ color: 'var(--emerald)', flexShrink: 0 }} />
-                  <span>Số điện thoại được ẩn trước khi gửi AI · Mọi kỹ năng đều có trích dẫn</span>
+                  <span>Email cá nhân &amp; số điện thoại được tự động ẩn trước khi xử lý.</span>
                 </div>
               </div>
             </div>

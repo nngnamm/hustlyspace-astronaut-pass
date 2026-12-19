@@ -40,8 +40,8 @@ export const PRAISE_TAGS = [
 ] as const;
 
 export const GOAL_LABELS: Record<GoalType, string> = {
-  try_hard: 'Try-hard lấy giải',
-  explore: 'Trải nghiệm học hỏi',
+  try_hard: 'Try-hard',
+  explore: 'Trải nghiệm',
 };
 
 export const TIME_BAND_LABELS: Record<TimeBand, string> = {
@@ -68,17 +68,17 @@ export const EXECUTION_MODE_META: Record<
   ExecutionMode,
   { label: string; badgeClass: string }
 > = {
-  live_ai: { label: 'Live AI · Text', badgeClass: 'badge--buddy' },
-  live_ai_vision: { label: 'Live AI · Vision Scan', badgeClass: 'badge--cyan' },
-  cached_sha256: { label: 'SHA-256 Cache · 0 tokens', badgeClass: 'badge--emerald' },
-  cached_sample: { label: 'Cached Sample', badgeClass: 'badge--neutral' },
-  rule_fallback: { label: 'Rule Fallback', badgeClass: 'badge--amber' },
+  live_ai: { label: 'AI Trực tiếp', badgeClass: 'badge--buddy' },
+  live_ai_vision: { label: 'AI Đọc ảnh scan', badgeClass: 'badge--cyan' },
+  cached_sha256: { label: 'Bộ nhớ đệm', badgeClass: 'badge--emerald' },
+  cached_sample: { label: 'CV mẫu', badgeClass: 'badge--neutral' },
+  rule_fallback: { label: 'Phân tích nhanh', badgeClass: 'badge--amber' },
 };
 
 export const SCARCITY_META: Record<ScarcityLevel, { label: string; badgeClass: string }> = {
-  critical: { label: 'Rất thiếu (Critical)', badgeClass: 'badge--rose' },
-  high: { label: 'Thiếu cao (High)', badgeClass: 'badge--amber' },
-  balanced: { label: 'Cân bằng (Balanced)', badgeClass: 'badge--emerald' },
+  critical: { label: 'Thiếu nặng', badgeClass: 'badge--rose' },
+  high: { label: 'Đang thiếu', badgeClass: 'badge--amber' },
+  balanced: { label: 'Cân bằng', badgeClass: 'badge--emerald' },
 };
 
 export function badgeClassForTone(tone: BadgeTone): string {

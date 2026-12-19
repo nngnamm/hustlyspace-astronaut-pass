@@ -12,11 +12,11 @@
     --surface-nested: #1e2026;
     --surface-inset: #121317;
 
-    /* Crisp Hairlines */
-    --border: #26272d;
-    --border-hover: #3a3d48;
-    --border-nested: #2e3038;
-    --border-pill: #32343d;
+    /* Crisp Subtle Hairlines */
+    --border: rgba(255, 255, 255, 0.08);
+    --border-hover: rgba(255, 255, 255, 0.17);
+    --border-nested: rgba(255, 255, 255, 0.06);
+    --border-pill: rgba(255, 255, 255, 0.12);
 
     /* Text Hierarchy */
     --text-primary: #f5f6f8;

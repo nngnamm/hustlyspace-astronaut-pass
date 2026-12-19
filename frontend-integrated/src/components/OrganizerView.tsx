@@ -2,7 +2,6 @@ import {
   AlertTriangle,
   Flame,
   Globe2,
-  Info,
   Loader2,
   Radar,
   RefreshCw,
@@ -41,9 +40,7 @@ export function OrganizerView({ onOfflineActivated, onNavigate }: OrganizerViewP
         onOfflineActivated();
         setData(offlineGetOrganizerFleetRadar());
       } else {
-        setErrorMsg(
-          err instanceof Error ? err.message : 'Không thể tải dữ liệu Trạm Điều Phối BTC.'
-        );
+        setErrorMsg(err instanceof Error ? err.message : 'Không thể tải dữ liệu BTC Radar.');
       }
     } finally {
       setLoading(false);
@@ -68,46 +65,24 @@ export function OrganizerView({ onOfflineActivated, onNavigate }: OrganizerViewP
     <div>
       <section className="page-opener">
         <div className="container">
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              marginBottom: '10px',
-            }}
-          >
+          <div className="card-top-row" style={{ alignItems: 'center', marginBottom: '8px' }}>
             <span className="eyebrow">
               <span className="eyebrow__dot" />
-              Trạm Điều Phối BTC · Organizer Fleet Radar (0 LLM Tokens)
+              Trạm Điều Phối BTC
             </span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-              <span className="badge badge--neutral">
-                <Info size={12} aria-hidden="true" />
-                Dữ liệu Đội &amp; Cuộc thi mô phỏng (Synthetic Pool)
-              </span>
-              <button
-                type="button"
-                className="btn btn--ghost btn--sm"
-                disabled={loading}
-                onClick={() => void loadRadar()}
-              >
-                <RefreshCw size={13} className={loading ? 'spin' : ''} aria-hidden="true" />
-                Làm mới
-              </button>
-            </div>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              disabled={loading}
+              onClick={() => void loadRadar()}
+            >
+              <RefreshCw size={13} className={loading ? 'spin' : ''} aria-hidden="true" />
+              Làm mới
+            </button>
           </div>
-
-          <div className="page-opener__grid">
-            <h1 className="display-page">
-              Giám sát cung–cầu &amp; <span className="text-coral">điểm nghẽn hạm đội</span>
-            </h1>
-            <p className="page-opener__lede">
-              Giúp Ban Tổ Chức biết chính xác vai trò nào đang khan hiếm nhất và những Phi thuyền
-              nào chỉ còn thiếu đúng 1 ghế để sẵn sàng thi đấu.
-            </p>
-          </div>
+          <h1 className="display-page">
+            Toàn cảnh <span className="text-coral">hạm đội</span>
+          </h1>
         </div>
       </section>
 
@@ -115,10 +90,8 @@ export function OrganizerView({ onOfflineActivated, onNavigate }: OrganizerViewP
         <div className="container">
           {loading && !data ? (
             <div className="surface-card empty-state">
-              <Loader2 size={28} className="spin text-coral" aria-hidden="true" />
-              <p style={{ color: 'var(--text-secondary)' }}>
-                Đang tải dữ liệu Trạm Điều Phối BTC…
-              </p>
+              <Loader2 size={26} className="spin text-coral" aria-hidden="true" />
+              <p style={{ color: 'var(--text-secondary)' }}>Đang tải dữ liệu...</p>
             </div>
           ) : errorMsg ? (
             <div className="error-box" role="alert">
@@ -128,93 +101,63 @@ export function OrganizerView({ onOfflineActivated, onNavigate }: OrganizerViewP
               </div>
             </div>
           ) : data ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-              {/* 4 KPI Cards */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              {/* 4 Clean KPI Cards */}
               <div className="stats-grid">
                 <div className="stat-card">
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      color: 'var(--text-secondary)',
-                      fontSize: '12.5px',
-                      fontWeight: 600,
-                    }}
-                  >
-                    <span>Tổng Nhiệm vụ</span>
+                  <div className="card-top-row" style={{ alignItems: 'center' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      Nhiệm vụ
+                    </span>
                     <Globe2 size={16} style={{ color: 'var(--cyan)' }} aria-hidden="true" />
                   </div>
                   <div className="stat-num">{data.total_missions}</div>
-                  <span className="stat-card__label">Hành tinh cuộc thi đang mở</span>
+                  <span className="stat-card__label">Cuộc thi đang mở</span>
                 </div>
 
                 <div className="stat-card">
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      color: 'var(--text-secondary)',
-                      fontSize: '12.5px',
-                      fontWeight: 600,
-                    }}
-                  >
-                    <span>Tổng Phi thuyền</span>
+                  <div className="card-top-row" style={{ alignItems: 'center' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      Phi thuyền
+                    </span>
                     <Rocket size={16} className="text-coral" aria-hidden="true" />
                   </div>
                   <div className="stat-num">{data.total_ships}</div>
-                  <span className="stat-card__label">Tổng cộng {data.total_open_seats} ghế trống</span>
+                  <span className="stat-card__label">{data.total_open_seats} ghế trống</span>
                 </div>
 
-                <div className="stat-card" style={{ borderColor: 'var(--emerald-border)' }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      color: 'var(--emerald)',
-                      fontSize: '12.5px',
-                      fontWeight: 600,
-                    }}
-                  >
-                    <span>Phi thuyền sắp cất cánh</span>
-                    <Flame size={16} aria-hidden="true" />
+                <div className="stat-card">
+                  <div className="card-top-row" style={{ alignItems: 'center' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--emerald)' }}>
+                      Sắp cất cánh
+                    </span>
+                    <Flame size={16} style={{ color: 'var(--emerald)' }} aria-hidden="true" />
                   </div>
                   <div className="stat-num" style={{ color: 'var(--emerald)' }}>
                     {data.launch_ready_ships_count}
                   </div>
-                  <span className="stat-card__label">Chỉ còn thiếu đúng 1 ghế cuối</span>
+                  <span className="stat-card__label">Thiếu 1 ghế cuối</span>
                 </div>
 
-                <div className="stat-card" style={{ borderColor: 'var(--rose-border)' }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      color: 'var(--rose)',
-                      fontSize: '12.5px',
-                      fontWeight: 600,
-                    }}
-                  >
-                    <span>Vai trò khan hiếm nhất</span>
+                <div className="stat-card">
+                  <div className="card-top-row" style={{ alignItems: 'center' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--amber)' }}>
+                      Thiếu nhất
+                    </span>
                     <AlertTriangle size={16} style={{ color: 'var(--amber)' }} aria-hidden="true" />
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span className="stat-num" style={{ color: 'var(--amber)' }}>
-                      {data.bottleneck_role}
-                    </span>
-                    <span className="badge badge--rose">Bottleneck</span>
+                  <div className="stat-num" style={{ color: 'var(--amber)' }}>
+                    {data.bottleneck_role}
                   </div>
-                  <span className="stat-card__label">Ưu tiên truyền thông tuyển bổ sung</span>
+                  <span className="stat-card__label">Ưu tiên tuyển bổ sung</span>
                 </div>
               </div>
 
-              {/* Recommended Organizer Action Highlight Card */}
+              {/* Concise Action Strip */}
               <div
                 className="surface-card"
                 style={{
-                  padding: '20px 22px',
-                  borderColor: 'var(--buddy-border)',
-                  background:
-                    'linear-gradient(125deg, rgba(139, 92, 246, 0.12) 0%, rgba(22, 23, 27, 0.96) 65%)',
+                  padding: '18px 22px',
                   display: 'flex',
                   flexWrap: 'wrap',
                   alignItems: 'center',
@@ -222,28 +165,11 @@ export function OrganizerView({ onOfflineActivated, onNavigate }: OrganizerViewP
                   gap: '16px',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', maxWidth: '780px' }}>
-                  <Sparkles
-                    size={20}
-                    style={{ color: 'var(--buddy-bright)', marginTop: '2px', flexShrink: 0 }}
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <div
-                      style={{
-                        fontSize: '11.5px',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.08em',
-                        color: 'var(--buddy-bright)',
-                      }}
-                    >
-                      Khuyến nghị hành động từ Hustly Buddy
-                    </div>
-                    <p style={{ fontSize: '15px', fontWeight: 600, marginTop: '4px', lineHeight: 1.5 }}>
-                      {data.recommended_organizer_action}
-                    </p>
-                  </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', maxWidth: '780px' }}>
+                  <Sparkles size={17} style={{ color: 'var(--buddy-bright)', flexShrink: 0 }} aria-hidden="true" />
+                  <p style={{ fontSize: '14px', fontWeight: 600, lineHeight: 1.5 }}>
+                    {data.recommended_organizer_action}
+                  </p>
                 </div>
 
                 <button
@@ -251,49 +177,39 @@ export function OrganizerView({ onOfflineActivated, onNavigate }: OrganizerViewP
                   className="btn btn--white btn--sm"
                   onClick={() => onNavigate('onboarding')}
                 >
-                  Mô phỏng thêm thí sinh
+                  Thêm thí sinh
                 </button>
               </div>
 
-              {/* Pure-CSS Horizontal Role Demand vs Supply Bars */}
+              {/* Role Demand vs Supply Chart */}
               <section className="surface-card panel">
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '10px',
-                  }}
-                >
+                <div className="card-top-row" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Radar size={18} className="text-coral" aria-hidden="true" />
-                    <h2 className="heading-card">
-                      Cầu ghế trống vs Nguồn cung Phi hành gia theo vai trò
-                    </h2>
+                    <h2 className="heading-card">Cung – cầu theo vai trò</h2>
                   </div>
-                  <div style={{ display: 'flex', gap: '14px', fontSize: '12px', color: 'var(--text-secondary)' }}>
+                  <div style={{ display: 'flex', gap: '16px', fontSize: '12px', color: 'var(--text-secondary)' }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                       <span
                         style={{
-                          width: '10px',
-                          height: '10px',
+                          width: '9px',
+                          height: '9px',
                           borderRadius: '999px',
                           backgroundColor: 'var(--coral)',
                         }}
                       />
-                      Ghế trống cần tuyển
+                      Ghế trống
                     </span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                       <span
                         style={{
-                          width: '10px',
-                          height: '10px',
+                          width: '9px',
+                          height: '9px',
                           borderRadius: '999px',
                           backgroundColor: 'var(--emerald)',
                         }}
                       />
-                      Đã onboard
+                      Đã tham gia
                     </span>
                   </div>
                 </div>
@@ -316,9 +232,8 @@ export function OrganizerView({ onOfflineActivated, onNavigate }: OrganizerViewP
                               {ROLE_META[item.role].label}
                             </span>
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <div className="tag-row">
                             <span className="mono" style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                              Thiếu ròng:{' '}
                               <strong
                                 style={{
                                   color: item.net_gap > 0 ? 'var(--amber)' : 'var(--emerald)',
@@ -345,11 +260,13 @@ export function OrganizerView({ onOfflineActivated, onNavigate }: OrganizerViewP
                             </span>
                           </div>
                           <div className="bar-line">
-                            <span>Đã onboard</span>
+                            <span>Đã tham gia</span>
                             <div className="bar-track">
                               <div
                                 className="bar-fill--supply"
-                                style={{ width: `${item.onboarded_astronauts_count > 0 ? Math.max(4, supplyPct) : 0}%` }}
+                                style={{
+                                  width: `${item.onboarded_astronauts_count > 0 ? Math.max(4, supplyPct) : 0}%`,
+                                }}
                               />
                             </div>
                             <span className="mono" style={{ textAlign: 'right', fontWeight: 700 }}>
@@ -365,26 +282,10 @@ export function OrganizerView({ onOfflineActivated, onNavigate }: OrganizerViewP
 
               {/* Launch-Ready Ships Table */}
               <section className="surface-card" style={{ overflow: 'hidden' }}>
-                <div
-                  style={{
-                    padding: '18px 22px',
-                    borderBottom: '1px solid var(--border)',
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '10px',
-                  }}
-                >
-                  <div>
-                    <h2 className="heading-card">
-                      Phi thuyền chỉ còn thiếu 1 ghế để cất cánh ({data.launch_ready_ships.length})
-                    </h2>
-                    <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      Ưu tiên điều phối ứng viên đơn lẻ vào các đội này để tối đa hóa số đội hoàn
-                      chỉnh
-                    </p>
-                  </div>
+                <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)' }}>
+                  <h2 className="heading-card">
+                    Phi thuyền thiếu 1 ghế ({data.launch_ready_ships.length})
+                  </h2>
                 </div>
 
                 <div className="fleet-table-wrap">
@@ -392,9 +293,9 @@ export function OrganizerView({ onOfflineActivated, onNavigate }: OrganizerViewP
                     <thead>
                       <tr>
                         <th>Phi thuyền</th>
-                        <th>Hành tinh / Nhiệm vụ</th>
-                        <th>Ghế cuối còn thiếu</th>
-                        <th style={{ textAlign: 'right' }}>Uy tín đội</th>
+                        <th>Nhiệm vụ</th>
+                        <th>Ghế còn thiếu</th>
+                        <th style={{ textAlign: 'right' }}>Uy tín</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -406,7 +307,7 @@ export function OrganizerView({ onOfflineActivated, onNavigate }: OrganizerViewP
                           <td>{ship.mission_name}</td>
                           <td>
                             <span className={`role-pill ${ROLE_META[ship.missing_role].toneClass}`}>
-                              Thiếu 1 {ship.missing_role}
+                              {ship.missing_role}
                             </span>
                           </td>
                           <td style={{ textAlign: 'right' }}>

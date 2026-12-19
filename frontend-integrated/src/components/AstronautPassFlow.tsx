@@ -3,18 +3,16 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
-  Cpu,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   Mail,
-  Orbit,
-  Quote,
   Radar,
   Shield,
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
   Star,
-  Zap,
 } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -32,6 +30,7 @@ import {
   ALL_ROLES,
   type AstronautPass,
   type GoalType,
+  type LinkPlatform,
   type RoleType,
   type TimeBand,
 } from '../types/api';
@@ -46,6 +45,16 @@ interface AstronautPassFlowProps {
   }) => Promise<void>;
   onNavigate: (flow: FlowId) => void;
 }
+
+const MAX_VISIBLE_SKILLS = 5;
+
+const PLATFORM_SHORT_LABELS: Record<LinkPlatform, string> = {
+  github_gitlab: 'GitHub',
+  linkedin: 'LinkedIn',
+  portfolio: 'Portfolio',
+  edu_email: '.edu',
+  other: 'Link',
+};
 
 function InteractiveFourAxisRadar({ scores }: { scores: Record<RoleType, number> }) {
   const [hoveredAxis, setHoveredAxis] = useState<RoleType | null>(null);
@@ -70,8 +79,12 @@ function InteractiveFourAxisRadar({ scores }: { scores: Record<RoleType, number>
       })
       .join(' ');
 
-  const scoreRatios = ALL_ROLES.map((role) => Math.max(0.1, Math.min(1, (scores[role] ?? 1.5) / 10)));
-  const activeAxis: RoleType = hoveredAxis ?? ALL_ROLES.reduce((best, r) => ((scores[r] ?? 0) > (scores[best] ?? 0) ? r : best), 'Dev');
+  const scoreRatios = ALL_ROLES.map((role) =>
+    Math.max(0.1, Math.min(1, (scores[role] ?? 1.5) / 10))
+  );
+  const activeAxis: RoleType =
+    hoveredAxis ??
+    ALL_ROLES.reduce((best, r) => ((scores[r] ?? 0) > (scores[best] ?? 0) ? r : best), 'Dev');
 
   return (
     <div className="radar-stage">
@@ -79,7 +92,7 @@ function InteractiveFourAxisRadar({ scores }: { scores: Record<RoleType, number>
         className="radar-svg"
         viewBox="0 0 340 304"
         role="img"
-        aria-label="Biểu đồ Radar 4 trục kỹ năng Dev, Data, BA, Design"
+        aria-label="Biểu đồ Radar 4 trục Dev, Data, BA, Design"
       >
         <defs>
           <linearGradient id="hustlyRadarFill" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -188,7 +201,7 @@ function InteractiveFourAxisRadar({ scores }: { scores: Record<RoleType, number>
 
       <div className="radar-tooltip">
         {ROLE_META[activeAxis].label}:{' '}
-        <span className="text-coral mono">{(scores[activeAxis] ?? 1.5).toFixed(1)} / 10</span>
+        <span className="text-coral mono">{(scores[activeAxis] ?? 1.5).toFixed(1)}/10</span>
       </div>
     </div>
   );
@@ -200,6 +213,10 @@ export function AstronautPassFlow({
   onRecalculate,
   onNavigate,
 }: AstronautPassFlowProps) {
+  const [showAllSkills, setShowAllSkills] = useState(false);
+  const [showQuotes, setShowQuotes] = useState(false);
+  const [showTelemetry, setShowTelemetry] = useState(false);
+
   if (!astronaut) {
     return (
       <section className="flow-workspace">
@@ -207,19 +224,18 @@ export function AstronautPassFlow({
           <div className="surface-card empty-state">
             <span className="badge badge--buddy">
               <Sparkles size={12} aria-hidden="true" />
-              Chưa có Thẻ Phi hành gia
+              Astronaut Pass
             </span>
-            <h1 className="heading-section">Khởi tạo Astronaut Pass để xem Radar năng lực</h1>
+            <h1 className="heading-section">Chưa có Astronaut Pass</h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
-              Tải 1 tệp CV PDF hoặc chọn ngay 1 trong 3 CV mẫu để bóc tách kỹ năng có trích dẫn và
-              xác thực liên kết trực tiếp.
+              Tải CV PDF hoặc chọn CV mẫu để xem Radar 4 trục.
             </p>
             <button
               type="button"
               className="btn btn--primary btn--lg"
               onClick={() => onNavigate('onboarding')}
             >
-              Mở trang Nạp CV
+              Nạp CV ngay
               <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
@@ -230,8 +246,14 @@ export function AstronautPassFlow({
 
   const execMeta = EXECUTION_MODE_META[astronaut.telemetry.execution_mode];
   const trustBadgeClass = badgeClassForTone(astronaut.trust.badge_tone);
+  const visibleSkills = showAllSkills
+    ? astronaut.skills
+    : astronaut.skills.slice(0, MAX_VISIBLE_SKILLS);
+  const hiddenSkillCount = Math.max(0, astronaut.skills.length - MAX_VISIBLE_SKILLS);
 
-  const handleRecalc = (patch: Partial<{ goal: GoalType; hours_per_week: TimeBand; primary_role: RoleType }>) => {
+  const handleRecalc = (
+    patch: Partial<{ goal: GoalType; hours_per_week: TimeBand; primary_role: RoleType }>
+  ) => {
     if (isRecalculating) return;
     const nextGoal = patch.goal ?? astronaut.goal;
     const nextHours = patch.hours_per_week ?? astronaut.hours_per_week;
@@ -254,18 +276,29 @@ export function AstronautPassFlow({
     <div>
       <section className="page-opener">
         <div className="container">
-          <span className="eyebrow" style={{ marginBottom: '10px' }}>
+          <span className="eyebrow" style={{ marginBottom: '8px' }}>
             <span className="eyebrow__dot" />
-            Bước 02 · Astronaut Pass &amp; Evidence Radar
+            Astronaut Pass
           </span>
           <div className="page-opener__grid">
-            <h1 className="display-page">
-              Thẻ Phi hành gia của <span className="text-coral">{astronaut.display_name}</span>
-            </h1>
-            <p className="page-opener__lede">
-              Hồ sơ năng lực gắn trích dẫn nguyên văn từ CV, xác thực chống giả mạo liên kết và bộ
-              điều chỉnh Radar 0 token AI.
-            </p>
+            <h1 className="display-page">{astronaut.display_name}</h1>
+            <div className="tag-row">
+              <span className={`role-pill ${ROLE_META[astronaut.primary_role].toneClass}`}>
+                {astronaut.primary_role}
+              </span>
+              <span className="badge badge--neutral">
+                <Award size={11} aria-hidden="true" />
+                {EXPERIENCE_LABELS[astronaut.experience_level]}
+              </span>
+              <span className={`badge ${trustBadgeClass}`}>
+                {astronaut.trust.badge_tone === 'rose' ? (
+                  <ShieldAlert size={12} aria-hidden="true" />
+                ) : (
+                  <Shield size={12} aria-hidden="true" />
+                )}
+                {astronaut.trust.badge_label}
+              </span>
+            </div>
           </div>
         </div>
       </section>
@@ -273,61 +306,44 @@ export function AstronautPassFlow({
       <section className="flow-workspace">
         <div className="container">
           <div className="pass-grid">
-            {/* Left Column: Astronaut ID + Trust + Inline 0-Token Controls */}
-            <aside className="pass-card" aria-label="Thẻ Phi hành gia">
+            {/* Left Column: Identity, Trust, Verified Icon Pills, Quick Adjust */}
+            <aside className="pass-card" aria-label="Thông tin Astronaut Pass">
               <div className="pass-card__banner">
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '10px',
-                  }}
-                >
-                  <span
-                    className="mono"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      fontSize: '11px',
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    <Orbit size={14} className="text-coral" aria-hidden="true" />
-                    ASTRONAUT PASS // {astronaut.astronaut_id.slice(0, 8)}
-                  </span>
-                  <span className={`role-pill ${ROLE_META[astronaut.primary_role].toneClass}`}>
-                    {astronaut.primary_role}
-                  </span>
-                </div>
-
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                   <div className="avatar avatar--coral avatar--lg" aria-hidden="true">
                     {getInitials(astronaut.display_name)}
                   </div>
-                  <div>
-                    <h2 style={{ fontSize: '20px', fontWeight: 800, lineHeight: 1.2 }}>
-                      {astronaut.display_name}
-                    </h2>
+                  <div style={{ minWidth: 0 }}>
                     <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: '6px',
-                        marginTop: '6px',
-                      }}
+                      className="tabular"
+                      style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}
                     >
-                      <span className="badge badge--neutral">
-                        <Award size={11} aria-hidden="true" />
-                        {EXPERIENCE_LABELS[astronaut.experience_level]}
+                      <span
+                        style={{
+                          fontSize: '26px',
+                          fontWeight: 800,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        {astronaut.trust.effective_rating.toFixed(1)}
+                        <Star size={18} fill="var(--amber)" color="var(--amber)" aria-hidden="true" />
                       </span>
-                      {astronaut.secondary_roles.map((r) => (
-                        <span key={r} className={`role-pill ${ROLE_META[r].toneClass}`}>
-                          Phụ: {r}
-                        </span>
-                      ))}
+                      <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                        {astronaut.trust.review_count} đánh giá
+                      </span>
                     </div>
+
+                    {astronaut.secondary_roles.length > 0 && (
+                      <div className="tag-row" style={{ marginTop: '6px' }}>
+                        {astronaut.secondary_roles.map((r) => (
+                          <span key={r} className={`role-pill ${ROLE_META[r].toneClass}`}>
+                            {r}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -335,156 +351,46 @@ export function AstronautPassFlow({
                   {astronaut.summary_headline}
                 </p>
 
-                {/* Real AI Telemetry Strip */}
-                <div className="telemetry-strip">
-                  <span className={`badge ${execMeta.badgeClass}`}>
-                    <Cpu size={11} aria-hidden="true" />
-                    {execMeta.label}
-                  </span>
-                  <span>{astronaut.telemetry.model_name}</span>
-                  <span>•</span>
-                  {astronaut.telemetry.cache_hit ? (
-                    <span style={{ color: 'var(--emerald)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <Zap size={11} aria-hidden="true" />0 tokens
-                    </span>
-                  ) : (
-                    <span>{astronaut.telemetry.total_tokens} tokens</span>
-                  )}
-                  <span>•</span>
-                  <span>{astronaut.telemetry.latency_ms} ms</span>
-                </div>
+                {/* Verified Links as Compact Icon Pills with Tooltips */}
+                {astronaut.trust.link_verifications.length > 0 && (
+                  <div className="verify-chips" aria-label="Liên kết đã xác thực">
+                    {astronaut.trust.link_verifications.map((item, idx) => {
+                      const chip = formatLinkVerificationChip(item);
+                      return (
+                        <span
+                          key={`${item.url}-${idx}`}
+                          className={`link-icon-pill ${chip.chipClass}`}
+                          title={chip.label}
+                        >
+                          {chip.status === 'verified_live' && <CheckCircle2 size={12} />}
+                          {chip.status === 'broken_or_fake' && <AlertTriangle size={12} />}
+                          {chip.status === 'bot_protected_format_valid' && <Shield size={12} />}
+                          {chip.status === 'domain_matched_otp_pending' && <Mail size={12} />}
+                          {(chip.status === 'unreachable_unverified' ||
+                            chip.status === 'skipped_test_mode') && <ExternalLink size={12} />}
+                          <span>{PLATFORM_SHORT_LABELS[item.platform]}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="pass-card__body">
-                {/* Trust & Anti-Spoofing Link Verification */}
-                <div
-                  style={{
-                    padding: '16px',
-                    borderRadius: 'var(--radius-md)',
-                    backgroundColor: 'var(--surface-inset)',
-                    border: '1px solid var(--border)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px',
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '10px',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-muted)' }}>
-                        Uy tín Phi hành gia (Bayesian Trust)
-                      </div>
-                      <div
-                        className="tabular"
-                        style={{
-                          display: 'flex',
-                          alignItems: 'baseline',
-                          gap: '8px',
-                          marginTop: '3px',
-                        }}
-                      >
-                        <span
-                          style={{
-                            fontSize: '24px',
-                            fontWeight: 800,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}
-                        >
-                          {astronaut.trust.effective_rating.toFixed(1)}
-                          <Star size={17} fill="var(--amber)" color="var(--amber)" aria-hidden="true" />
-                        </span>
-                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                          Base {astronaut.trust.base_trust_score}/100 · {astronaut.trust.review_count}{' '}
-                          đánh giá
-                        </span>
-                      </div>
-                    </div>
-
-                    <span className={`badge ${trustBadgeClass}`}>
-                      {astronaut.trust.badge_tone === 'rose' ? (
-                        <ShieldAlert size={12} aria-hidden="true" />
-                      ) : (
-                        <Shield size={12} aria-hidden="true" />
-                      )}
-                      {astronaut.trust.badge_label}
-                    </span>
-                  </div>
-
-                  {/* Link Verification Chips */}
-                  {astronaut.trust.link_verifications.length > 0 ? (
-                    <div className="verify-chips">
-                      {astronaut.trust.link_verifications.map((item, idx) => {
-                        const chip = formatLinkVerificationChip(item);
-                        return (
-                          <span key={`${item.url}-${idx}`} className={`verify-chip ${chip.chipClass}`}>
-                            {chip.status === 'verified_live' && <CheckCircle2 size={12} />}
-                            {chip.status === 'broken_or_fake' && <AlertTriangle size={12} />}
-                            {chip.status === 'bot_protected_format_valid' && <Shield size={12} />}
-                            {chip.status === 'domain_matched_otp_pending' && <Mail size={12} />}
-                            {(chip.status === 'unreachable_unverified' ||
-                              chip.status === 'skipped_test_mode') && <ExternalLink size={12} />}
-                            <span>{chip.label}</span>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  ) : astronaut.trust.detected_links.length > 0 ? (
-                    <div className="verify-chips">
-                      {astronaut.trust.detected_links.map((link) => (
-                        <span key={link} className="verify-chip verify-chip--emerald">
-                          <CheckCircle2 size={12} />
-                          <span>{link.replace(/^https?:\/\/(www\.)?/i, '')}</span>
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      Chưa phát hiện liên kết GitHub/LinkedIn/Portfolio trong CV.
-                    </span>
-                  )}
-
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--sm"
-                    style={{ width: '100%' }}
-                    onClick={() => onNavigate('review')}
-                  >
-                    <Sparkles size={13} className="text-coral" aria-hidden="true" />
-                    Mô phỏng Đánh giá Đồng đội (Peer Review)
-                  </button>
-                </div>
-
-                {/* Live 0-Token Recalculate Controls */}
+                {/* Clean Inline Quick Filters */}
                 <div className="inline-controls">
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                    }}
-                  >
+                  <div className="card-top-row" style={{ alignItems: 'center' }}>
                     <span
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '6px',
-                        fontSize: '12px',
+                        fontSize: '12.5px',
                         fontWeight: 700,
-                        color: 'var(--text-primary)',
                       }}
                     >
                       <SlidersHorizontal size={13} className="text-coral" aria-hidden="true" />
-                      Điều chỉnh Radar trực tiếp (0 token AI)
+                      Điều chỉnh nhanh
                     </span>
                     {isRecalculating && (
                       <span className="mono" style={{ fontSize: '11px', color: 'var(--coral)' }}>
@@ -512,7 +418,7 @@ export function AstronautPassFlow({
                   </div>
 
                   <div className="field">
-                    <span className="field__label">Quỹ thời gian / tuần</span>
+                    <span className="field__label">Quỹ thời gian</span>
                     <div className="pill-group">
                       {(['lt5', '5_10', 'gt10'] as const).map((h) => (
                         <button
@@ -530,7 +436,7 @@ export function AstronautPassFlow({
                   </div>
 
                   <div className="field">
-                    <span className="field__label">Ghi đè vai trò chính</span>
+                    <span className="field__label">Vai trò chính</span>
                     <div className="pill-group">
                       {ALL_ROLES.map((r) => (
                         <button
@@ -547,33 +453,47 @@ export function AstronautPassFlow({
                     </div>
                   </div>
                 </div>
+
+                {/* Subtle Collapsed System Info Toggle */}
+                <div>
+                  <button
+                    type="button"
+                    className="breakdown-toggle"
+                    aria-expanded={showTelemetry}
+                    onClick={() => setShowTelemetry((prev) => !prev)}
+                  >
+                    <span>Chi tiết xử lý</span>
+                    {showTelemetry ? (
+                      <ChevronUp size={13} aria-hidden="true" />
+                    ) : (
+                      <ChevronDown size={13} aria-hidden="true" />
+                    )}
+                  </button>
+                  {showTelemetry && (
+                    <div className="telemetry-strip" style={{ marginTop: '10px' }}>
+                      <span className={`badge ${execMeta.badgeClass}`}>{execMeta.label}</span>
+                      <span>{astronaut.telemetry.model_name}</span>
+                      <span>·</span>
+                      <span>{astronaut.telemetry.latency_ms} ms</span>
+                    </div>
+                  )}
+                </div>
               </div>
             </aside>
 
-            {/* Right Column: Custom SVG 4-Axis Radar + Evidence Drawer */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              {/* Radar Panel */}
+            {/* Right Column: 4-Axis Radar Spotlight + Compact Skill Chips */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+              {/* 4-Axis Radar Spotlight */}
               <section className="surface-card panel">
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '10px',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Radar size={18} className="text-coral" aria-hidden="true" />
-                    <h2 className="heading-card">Biểu đồ Radar 4 trục năng lực</h2>
-                  </div>
-                  <span className="badge badge--buddy">Tương tác trực tiếp · Thang 0–10</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Radar size={18} className="text-coral" aria-hidden="true" />
+                  <h2 className="heading-card">Radar 4 trục</h2>
                 </div>
 
                 <div className="radar-wrap">
                   <InteractiveFourAxisRadar scores={astronaut.radar_scores} />
 
-                  <div style={{ display: 'grid', gap: '12px' }}>
+                  <div style={{ display: 'grid', gap: '14px' }}>
                     {ALL_ROLES.map((axis) => {
                       const score = astronaut.radar_scores[axis] ?? 1.5;
                       return (
@@ -599,12 +519,85 @@ export function AstronautPassFlow({
                 </div>
               </section>
 
-              {/* Ambiguities Warning Callout */}
+              {/* Compact Skill Chips with +N Overflow */}
+              <section className="surface-card panel">
+                <div className="card-top-row" style={{ alignItems: 'center' }}>
+                  <h2 className="heading-card">Kỹ năng ({astronaut.skills.length})</h2>
+                  {astronaut.skills.length > 0 && (
+                    <button
+                      type="button"
+                      className="breakdown-toggle"
+                      aria-expanded={showQuotes}
+                      onClick={() => setShowQuotes((prev) => !prev)}
+                    >
+                      <span>Trích dẫn CV</span>
+                      {showQuotes ? (
+                        <ChevronUp size={13} aria-hidden="true" />
+                      ) : (
+                        <ChevronDown size={13} aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+                </div>
+
+                {astronaut.skills.length === 0 ? (
+                  <p style={{ fontSize: '13.5px', color: 'var(--text-muted)' }}>
+                    Chưa trích xuất được kỹ năng cụ thể. Hãy chọn vai trò chính ở bên trái.
+                  </p>
+                ) : (
+                  <>
+                    <div className="skill-chips">
+                      {visibleSkills.map((skill) => (
+                        <span
+                          key={skill.skill_key}
+                          className="skill-chip"
+                          title={`“${skill.evidence_quote}”`}
+                        >
+                          <span className={`role-pill ${ROLE_META[skill.axis].toneClass}`} style={{ padding: '2px 7px', fontSize: '10.5px' }}>
+                            {skill.axis}
+                          </span>
+                          <span>{skill.display_name}</span>
+                          <span className="skill-chip__score">{skill.radar_score.toFixed(1)}</span>
+                        </span>
+                      ))}
+                      {hiddenSkillCount > 0 && (
+                        <button
+                          type="button"
+                          className="skill-chip skill-chip--more"
+                          onClick={() => setShowAllSkills((prev) => !prev)}
+                        >
+                          {showAllSkills ? 'Thu gọn' : `+${hiddenSkillCount}`}
+                        </button>
+                      )}
+                    </div>
+
+                    {showQuotes && (
+                      <div className="breakdown-drawer">
+                        {astronaut.skills.map((skill) => (
+                          <div key={`q-${skill.skill_key}`} style={{ display: 'grid', gap: '4px' }}>
+                            <span style={{ fontSize: '12.5px', fontWeight: 600 }}>
+                              {skill.display_name}{' '}
+                              <span className="mono" style={{ color: 'var(--text-muted)' }}>
+                                · Tier {skill.evidence_tier}
+                              </span>
+                            </span>
+                            <blockquote className="evidence-quote">
+                              “{skill.evidence_quote}”
+                            </blockquote>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
+
+              {/* Compact Ambiguities Warning */}
               {astronaut.ambiguities.length > 0 && (
                 <section className="ambiguity-box" role="note">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700 }}>
-                    <AlertTriangle size={16} aria-hidden="true" />
-                    <span>Lưu ý minh bạch &amp; cảnh báo từ hệ thống</span>
+                    <AlertTriangle size={15} aria-hidden="true" />
+                    <span>Lưu ý từ CV</span>
                   </div>
                   <ul>
                     {astronaut.ambiguities.map((note, idx) => (
@@ -614,88 +607,21 @@ export function AstronautPassFlow({
                 </section>
               )}
 
-              {/* Evidence Drawer */}
-              <section className="surface-card panel">
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '10px',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Quote size={17} className="text-coral" aria-hidden="true" />
-                    <h2 className="heading-card">
-                      Bằng chứng kỹ năng từ CV ({astronaut.skills.length})
-                    </h2>
-                  </div>
-                  <span className="badge badge--emerald">Zero-Hallucination Proof</span>
-                </div>
-
-                {astronaut.skills.length === 0 ? (
-                  <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)' }}>
-                    Chưa trích xuất được bằng chứng kỹ năng cụ thể từ CV. Bạn có thể ghi đè vai trò
-                    chính ở bảng bên trái để ghép đội ngay.
-                  </p>
-                ) : (
-                  <div className="evidence-list">
-                    {astronaut.skills.map((skill) => (
-                      <article key={skill.skill_key} className="evidence-item">
-                        <div
-                          style={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '8px',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span className={`role-pill ${ROLE_META[skill.axis].toneClass}`}>
-                              {skill.axis}
-                            </span>
-                            <span style={{ fontWeight: 700, fontSize: '14px' }}>
-                              {skill.display_name}
-                            </span>
-                          </div>
-                          <span className="badge badge--neutral mono">
-                            Tier {skill.evidence_tier} · {skill.radar_score.toFixed(1)}/10
-                          </span>
-                        </div>
-                        <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
-                          {skill.evidence_label}
-                        </span>
-                        <blockquote className="evidence-quote">“{skill.evidence_quote}”</blockquote>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </section>
-
               {/* Next Step Actions */}
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'flex-end',
-                  gap: '12px',
-                }}
-              >
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '12px' }}>
                 <button
                   type="button"
                   className="btn btn--ghost"
                   onClick={() => onNavigate('review')}
                 >
-                  Đánh giá đồng đội &amp; Trust Score
+                  Đánh giá đồng đội
                 </button>
                 <button
                   type="button"
                   className="btn btn--primary btn--lg"
                   onClick={() => onNavigate('match')}
                 >
-                  Xem Top 3 Phi thuyền &amp; Cuộc thi
+                  Xem Phi thuyền &amp; Nhiệm vụ
                   <ArrowRight size={17} aria-hidden="true" />
                 </button>
               </div>
