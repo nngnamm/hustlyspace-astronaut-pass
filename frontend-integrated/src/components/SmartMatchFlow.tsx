@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowRight,
   ArrowUpRight,
   Calendar,
@@ -22,7 +23,9 @@ import {
 } from '../data/mockData';
 import {
   ALL_ROLES,
+  type CrewScoreBreakdown,
   type GoalType,
+  type MissionScoreBreakdown,
   type OnboardResponse,
   type RoleType,
   type TimeBand,
@@ -53,6 +56,49 @@ function missionMonogram(name: string): string {
     return `${words[0][0]}${words[1][0]}`.toUpperCase();
   }
   return name.slice(0, 2).toUpperCase();
+}
+
+function formatMcdaPct(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function renderCrewMcdaBreakdown(breakdown: CrewScoreBreakdown) {
+  return (
+    <div className="mcda-strip" aria-label="Phân tích điểm MCDA 3 tiêu chí cho đội thi">
+      <span className="mcda-pill">
+        Bù trừ vai trò 40%: <strong>{formatMcdaPct(breakdown.role_complement)}%</strong>
+      </span>
+      <span className="mcda-pill">
+        Mục tiêu &amp; Thời gian 35%:{' '}
+        <strong>{formatMcdaPct(breakdown.goal_time_alignment)}%</strong>
+      </span>
+      <span className="mcda-pill">
+        Uy tín 25%: <strong>{formatMcdaPct(breakdown.trust_score)}%</strong>
+      </span>
+    </div>
+  );
+}
+
+function renderMissionMcdaBreakdown(breakdown: MissionScoreBreakdown) {
+  return (
+    <div className="mcda-strip" aria-label="Phân tích điểm MCDA 5 tiêu chí cho cuộc thi">
+      <span className="mcda-pill">
+        S · Kỹ năng 35%: <strong>{formatMcdaPct(breakdown.skill_match)}%</strong>
+      </span>
+      <span className="mcda-pill">
+        R · Yêu cầu 25%: <strong>{formatMcdaPct(breakdown.requirement_match)}%</strong>
+      </span>
+      <span className="mcda-pill">
+        E · Kinh nghiệm 20%: <strong>{formatMcdaPct(breakdown.experience_match)}%</strong>
+      </span>
+      <span className="mcda-pill">
+        T · Thời gian 10%: <strong>{formatMcdaPct(breakdown.timeline_match)}%</strong>
+      </span>
+      <span className="mcda-pill">
+        C · Lĩnh vực 10%: <strong>{formatMcdaPct(breakdown.category_match)}%</strong>
+      </span>
+    </div>
+  );
 }
 
 export function SmartMatchFlow({
@@ -93,6 +139,8 @@ export function SmartMatchFlow({
 
   const { astronaut_pass: astronaut, top_crews, top_missions, all_crews_count, all_missions_count } =
     sessionData;
+  const isHighDropoutRisk =
+    astronaut.trust.high_dropout_risk || astronaut.trust.dropout_incidents >= 2;
 
   const triggerRecalc = (
     patch: Partial<{ goal: GoalType; hours_per_week: TimeBand; primary_role: RoleType }>
@@ -125,8 +173,8 @@ export function SmartMatchFlow({
               <span className="text-coral">{astronaut.display_name}</span>
             </h1>
             <p className="page-opener__lede">
-              Thay thẻ “1 open” mù mờ bằng sơ đồ ghế trống theo vai trò, công thức bù trừ 40/35/25
-              và tín hiệu mở khóa đội sẵn sàng cất cánh.
+              Thay thẻ “1 open” mù mờ bằng sơ đồ ghế trống theo vai trò, 2 mô hình MCDA / WSM minh
+              bạch cho Đội thi &amp; Cuộc thi (0 token AI) và tín hiệu mở khóa đội sẵn sàng cất cánh.
             </p>
           </div>
         </div>
@@ -147,7 +195,7 @@ export function SmartMatchFlow({
               </span>
             </div>
             <span className="mono" style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
-              Match = 40% Bù trừ · 35% Cam kết · 25% Uy tín
+              2 mô hình MCDA / WSM minh bạch · 0 token AI
             </span>
           </div>
 
@@ -246,12 +294,23 @@ export function SmartMatchFlow({
                 <span className="badge badge--neutral mono">TOP {top_crews.length}</span>
               </div>
 
+              <div className="section-formula-badge">
+                MCDA / WSM (Đội thi) · 0.40 Bù trừ ghế + 0.35 Mục tiêu &amp; Thời gian + 0.25 Uy tín
+              </div>
+
+              {isHighDropoutRisk && (
+                <div className="dropout-warning-banner" role="alert">
+                  <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+                  <span>
+                    Cảnh báo uy tín: Hồ sơ đang bật cờ Rủi ro bỏ cuộc cao — Trưởng nhóm sẽ được yêu
+                    cầu duyệt thủ công.
+                  </span>
+                </div>
+              )}
+
               {top_crews.map((crew, index) => {
                 const isJoining = joiningCrewId === crew.crew_id;
                 const isJoined = crew.join_status === 'joined' || crew.join_status === 'requested';
-                const rolePct = Math.round((crew.score_breakdown.role_complement ?? 0) * 100);
-                const commitPct = Math.round((crew.score_breakdown.commitment_alignment ?? 0) * 100);
-                const trustPct = Math.round((crew.score_breakdown.trust_component ?? 0) * 100);
                 let matchedHighlighted = false;
 
                 return (
@@ -364,18 +423,8 @@ export function SmartMatchFlow({
                         </div>
                       </div>
 
-                      {/* Compact 3-Part Formula Strip */}
-                      <div className="formula-strip">
-                        <span className="formula-chip">
-                          Bù trừ vai trò 40%: <strong>{rolePct}%</strong>
-                        </span>
-                        <span className="formula-chip">
-                          Mục tiêu &amp; Thời gian 35%: <strong>{commitPct}%</strong>
-                        </span>
-                        <span className="formula-chip">
-                          Uy tín 25%: <strong>{trustPct}%</strong>
-                        </span>
-                      </div>
+                      {/* 3-Criteria Crew MCDA Weighted Sum Breakdown */}
+                      {renderCrewMcdaBreakdown(crew.score_breakdown)}
 
                       {/* Vietnamese Explanation */}
                       <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
@@ -433,10 +482,14 @@ export function SmartMatchFlow({
                     Top 3 Hành tinh / Nhiệm vụ
                   </h2>
                   <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    Cuộc thi gợi ý theo trục kỹ năng mạnh nhất của bạn
+                    Gợi ý cuộc thi theo 5 tiêu chí kỹ năng, yêu cầu, kinh nghiệm, thời gian &amp; lĩnh vực
                   </p>
                 </div>
                 <span className="badge badge--buddy">hustly buddy</span>
+              </div>
+
+              <div className="section-formula-badge">
+                MCDA / WSM (Cuộc thi) · Score = 0.35S + 0.25R + 0.20E + 0.10T + 0.10C
               </div>
 
               {top_missions.map((mission) => (
@@ -496,6 +549,9 @@ export function SmartMatchFlow({
                       </span>
                     ))}
                   </div>
+
+                  {/* 5-Criteria MCDA Weighted Sum Breakdown */}
+                  {renderMissionMcdaBreakdown(mission.score_breakdown)}
 
                   <p
                     style={{

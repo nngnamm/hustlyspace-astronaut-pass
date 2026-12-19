@@ -154,8 +154,9 @@ export function LandingView({
               </h2>
             </div>
             <p className="section-head__lede">
-              Mọi điểm số đều giải thích được: trích dẫn nguyên văn từ CV, công thức ghép bù trừ
-              40/35/25 và làm mượt Bayes cho đánh giá đồng đội.
+              Mọi điểm số đều giải thích được: trích dẫn nguyên văn từ CV, 2 mô hình MCDA / WSM
+              minh bạch cho Đội thi (40/35/25) &amp; Cuộc thi (35/25/20/10/10) và làm mượt Bayes cho
+              đánh giá đồng đội.
             </p>
           </div>
 
@@ -165,8 +166,8 @@ export function LandingView({
               <div className="stat-card__label">Tải CV PDF (2 cột Canva hoặc bản scan) để tạo Pass</div>
             </div>
             <div className="stat-card">
-              <div className="stat-num">40/35/25</div>
-              <div className="stat-card__label">Trọng số minh bạch: Bù trừ · Mục tiêu · Uy tín</div>
+              <div className="stat-num">2 WSM</div>
+              <div className="stat-card__label">Đội thi 40/35/25 · Cuộc thi 35S·25R·20E·10T·10C</div>
             </div>
             <div className="stat-card">
               <div className="stat-num">0 token</div>

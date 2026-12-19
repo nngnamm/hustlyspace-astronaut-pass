@@ -122,6 +122,7 @@ def test_two_dropout_incidents_triggers_red_flag() -> None:
         reviews=[_make_review("r1", 4, 4, 4, dropped_out=True)],
     )
     assert single_dropout.dropout_incidents == 1
+    assert single_dropout.high_dropout_risk is False
     assert single_dropout.badge_label != "High Dropout Risk"
 
     two_dropouts = compute_trust_breakdown(
@@ -136,5 +137,6 @@ def test_two_dropout_incidents_triggers_red_flag() -> None:
         ],
     )
     assert two_dropouts.dropout_incidents == 2
+    assert two_dropouts.high_dropout_risk is True
     assert two_dropouts.badge_label == "High Dropout Risk"
     assert two_dropouts.badge_tone == "rose"

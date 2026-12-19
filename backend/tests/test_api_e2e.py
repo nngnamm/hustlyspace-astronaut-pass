@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -9,7 +10,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings
+from app.core.config import PROMPT_CACHE_VERSION, Settings
+from app.db.database import Database
 from app.main import create_app
 from app.schemas.models import GeminiCVPayload, GeminiSkillItem
 from app.services import cv_extractor
@@ -114,6 +116,38 @@ def test_full_judge_journey_and_session_isolation(client: TestClient) -> None:
     assert top_crew_initial["crew_id"] == "crew_orion"
     assert top_crew_initial["is_last_seat_to_launch"] is True
     assert top_crew_initial["open_seats"] == ["BA"]
+
+    crew_keys = {"role_complement", "goal_time_alignment", "trust_score"}
+    for crew in data_a["top_crews"]:
+        sb = crew["score_breakdown"]
+        assert set(sb.keys()) == crew_keys
+        for val in sb.values():
+            assert 0.0 <= val <= 100.0
+        assert crew["match_percent"] == round(
+            0.40 * sb["role_complement"]
+            + 0.35 * sb["goal_time_alignment"]
+            + 0.25 * sb["trust_score"]
+        )
+
+    mission_keys = {
+        "skill_match",
+        "requirement_match",
+        "experience_match",
+        "timeline_match",
+        "category_match",
+    }
+    for mission in data_a["top_missions"]:
+        sb = mission["score_breakdown"]
+        assert set(sb.keys()) == mission_keys
+        for val in sb.values():
+            assert 0.0 <= val <= 100.0
+        assert mission["match_percent"] == round(
+            0.35 * sb["skill_match"]
+            + 0.25 * sb["requirement_match"]
+            + 0.20 * sb["experience_match"]
+            + 0.10 * sb["timeline_match"]
+            + 0.10 * sb["category_match"]
+        )
 
     # 2. Recalculate with explore + lt5 + human-in-the-loop radar override (0 tokens)
     recalc_resp = client.post(
@@ -226,8 +260,20 @@ def test_full_judge_journey_and_session_isolation(client: TestClient) -> None:
         )
         assert drop_resp.status_code == 200
     assert drop_resp.json()["updated_trust"]["dropout_incidents"] == 2
+    assert drop_resp.json()["updated_trust"]["high_dropout_risk"] is True
     assert drop_resp.json()["updated_trust"]["badge_label"] == "High Dropout Risk"
     assert drop_resp.json()["updated_trust"]["badge_tone"] == "rose"
+    orion_after_dropout = next(
+        c for c in drop_resp.json()["updated_top_crews"] if c["crew_id"] == "crew_orion"
+    )
+    sb_drop = orion_after_dropout["score_breakdown"]
+    assert sb_drop["trust_score"] <= 15.0
+    assert orion_after_dropout["match_percent"] < top_crew_initial["match_percent"]
+    assert orion_after_dropout["match_percent"] == round(
+        0.40 * sb_drop["role_complement"]
+        + 0.35 * sb_drop["goal_time_alignment"]
+        + 0.25 * sb_drop["trust_score"]
+    )
 
 
 def _fake_gemini_response() -> Any:
@@ -315,6 +361,81 @@ def test_transient_503_retries_then_succeeds_live_ai(
     assert telemetry["total_tokens"] == 150
     assert calls == expected_calls
     assert sleeps == [0.8]
+
+
+def test_multi_tier_fallback_and_v3_cache_key(
+    tmp_db_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Primary fails twice (503), fallback 1 fails (503), fallback 2 succeeds & caches under v3:."""
+    calls: list[str] = []
+
+    class FakeModels:
+        def generate_content(self, **kwargs: Any) -> Any:
+            model = kwargs["model"]
+            calls.append(model)
+            if len(calls) <= 3:
+                raise RuntimeError(f"503 UNAVAILABLE on {model}")
+            return _fake_gemini_response()
+
+    class FakeClient:
+        def __init__(self, **_kwargs: Any) -> None:
+            self.models = FakeModels()
+
+    sleeps: list[float] = []
+    monkeypatch.setattr(cv_extractor.genai, "Client", FakeClient)
+    monkeypatch.setattr(cv_extractor.time, "sleep", lambda s: sleeps.append(s))
+
+    settings = Settings(
+        database_path=str(tmp_db_path),
+        gemini_api_key="test-gemini-key",
+        gemini_model="gemini-3.5-flash-lite",
+        skip_live_link_check=True,
+        disable_rate_limit=True,
+    )
+    assert PROMPT_CACHE_VERSION == "v3"
+    assert settings.fallback_model_list == [
+        "gemini-3.5-flash",
+        "gemini-3.6-flash",
+        "gemini-3.1-flash-lite",
+    ]
+    # Custom single fallback merges first, deduplicates, and excludes primary
+    custom_settings = Settings(
+        database_path=str(tmp_db_path),
+        gemini_model="gemini-3.5-flash",
+        gemini_fallback_model="gemini-custom-flash",
+        gemini_fallback_models="gemini-3.5-flash, gemini-3.6-flash, gemini-custom-flash",
+    )
+    assert custom_settings.fallback_model_list == ["gemini-custom-flash", "gemini-3.6-flash"]
+
+    pdf_bytes = build_two_column_vietnamese_cv_pdf()
+    file_hash = hashlib.sha256(pdf_bytes).hexdigest()
+
+    with TestClient(create_app(settings_override=settings)) as test_client:
+        resp = test_client.post(
+            "/api/v1/astronaut/onboard",
+            files={"file": ("cv.pdf", pdf_bytes, "application/pdf")},
+            data={"goal": "try_hard", "hours_per_week": "5_10"},
+        )
+
+    assert resp.status_code == 200
+    telemetry = resp.json()["astronaut_pass"]["telemetry"]
+    assert telemetry["execution_mode"] == "live_ai"
+    assert telemetry["model_name"] == "gemini-3.6-flash"
+    assert calls == [
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3.6-flash",
+    ]
+    assert sleeps == [0.8]
+
+    db = Database(str(tmp_db_path))
+    assert db.get_cv_cache(file_hash) is None
+    assert db.get_cv_cache(f"v2:{file_hash}") is None
+    v3_entry = db.get_cv_cache(f"v3:{file_hash}")
+    assert v3_entry is not None
+    assert v3_entry["model_name"] == "gemini-3.6-flash"
 
 
 def test_mocked_gemini_live_ai_vision_and_error_fallback(

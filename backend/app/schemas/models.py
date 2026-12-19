@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 GoalType = Literal["try_hard", "explore"]
 TimeBand = Literal["lt5", "5_10", "gt10"]
@@ -95,6 +95,7 @@ class TrustBreakdown(BaseModel):
     effective_rating: float = Field(ge=1.00, le=5.00)
     review_count: int = Field(default=0, ge=0)
     dropout_incidents: int = Field(default=0, ge=0)
+    high_dropout_risk: bool = False
     badge_label: str
     badge_tone: BadgeTone
 
@@ -104,6 +105,12 @@ class TrustBreakdown(BaseModel):
         if v not in (0, 20):
             raise ValueError("edu_email must be 0 or 20")
         return v
+
+    @model_validator(mode="after")
+    def _sync_high_dropout_risk(self) -> TrustBreakdown:
+        if self.dropout_incidents >= 2:
+            self.high_dropout_risk = True
+        return self
 
 
 class UsageTelemetry(BaseModel):
@@ -147,6 +154,24 @@ class AstronautPass(BaseModel):
         return v
 
 
+class CrewScoreBreakdown(BaseModel):
+    """3-criteria MCDA Weighted Sum Model (WSM) breakdown for crew matching (0..100)."""
+
+    role_complement: float = Field(ge=0.0, le=100.0)
+    goal_time_alignment: float = Field(ge=0.0, le=100.0)
+    trust_score: float = Field(ge=0.0, le=100.0)
+
+
+class MissionScoreBreakdown(BaseModel):
+    """5-criteria MCDA Weighted Sum Model (WSM) breakdown for mission matching (0..100)."""
+
+    skill_match: float = Field(ge=0.0, le=100.0)
+    requirement_match: float = Field(ge=0.0, le=100.0)
+    experience_match: float = Field(ge=0.0, le=100.0)
+    timeline_match: float = Field(ge=0.0, le=100.0)
+    category_match: float = Field(ge=0.0, le=100.0)
+
+
 class MissionMatch(BaseModel):
     """Scored competition (planet) recommendation."""
 
@@ -160,8 +185,8 @@ class MissionMatch(BaseModel):
     target_goal: GoalType
     difficulty_level: ExperienceLevel
     required_roles: list[RoleType]
-    match_percent: int = Field(ge=0, le=99)
-    score_breakdown: dict[str, float]
+    match_percent: int = Field(ge=0, le=100)
+    score_breakdown: MissionScoreBreakdown
     explanation: str
     is_synthetic: bool = True
 
@@ -179,8 +204,8 @@ class CrewMatch(BaseModel):
     filled_roles: list[RoleType]
     open_seats: list[RoleType]
     avg_crew_trust: float = Field(ge=1.0, le=5.0)
-    match_percent: int = Field(ge=0, le=99)
-    score_breakdown: dict[str, float]
+    match_percent: int = Field(ge=0, le=100)
+    score_breakdown: CrewScoreBreakdown
     fills_open_seat: bool
     matched_seat_role: RoleType | None = None
     is_last_seat_to_launch: bool

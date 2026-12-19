@@ -1227,6 +1227,35 @@
     gap: 12px;
   }
 
+  .section-formula-badge {
+    padding: 7px 11px;
+    border-radius: var(--radius-sm);
+    background-color: var(--surface-inset);
+    border: 1px solid var(--border-nested);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+  }
+
+  .dropout-warning-banner {
+    padding: 11px 14px;
+    border-radius: var(--radius-md);
+    background-color: var(--rose-bg);
+    border: 1px solid var(--rose-border);
+    color: #fecdd3;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.45;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+  }
+
+  .dropout-warning-banner svg {
+    color: var(--rose);
+  }
+
   /* Upgraded Hustlyspace Team Pool Card with Muted Warm Cover Banner */
   .crew-card {
     overflow: hidden;
@@ -1323,26 +1352,6 @@
     font-weight: 700;
   }
 
-  .formula-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-  }
-
-  .formula-chip {
-    padding: 4px 10px;
-    border-radius: var(--radius-sm);
-    background-color: var(--surface-nested);
-    border: 1px solid var(--border-nested);
-    font-size: 11.5px;
-    color: var(--text-secondary);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .formula-chip strong {
-    color: var(--text-primary);
-  }
-
   .ripple-callout {
     padding: 10px 13px;
     border-radius: var(--radius-sm);
@@ -1392,6 +1401,33 @@
     font-weight: 800;
     color: var(--coral);
     flex-shrink: 0;
+  }
+
+  .mcda-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .mcda-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    background-color: var(--surface-inset);
+    border: 1px solid var(--border-nested);
+    font-size: 11px;
+    line-height: 1.3;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .mcda-pill strong {
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-weight: 700;
   }
 
   /* =========================================================

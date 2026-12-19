@@ -39,8 +39,10 @@ def test_two_column_vietnamese_cv_extraction_and_signals() -> None:
     assert "https://github.com/testuser" in result.detected_links
     assert result.trust_signals.github_or_gitlab == 15
 
-    # (c) .edu.vn email detected and phone number redacted
+    # (c) .edu.vn email detected, redacted in sanitized_text, and phone number redacted
     assert "minh.nn@hust.edu.vn" in result.detected_emails
+    assert "minh.nn@hust.edu.vn" not in text
+    assert "[REDACTED_EDU_EMAIL@hust.edu.vn]" in text
     assert result.trust_signals.edu_email == 20
     assert "0912345678" not in text
     assert "[REDACTED_PHONE]" in text
@@ -145,3 +147,79 @@ def test_tel_and_non_web_uri_links_excluded_from_detected_links() -> None:
     assert result.trust_signals.edu_email == 20
     assert result.trust_signals.github_or_gitlab == 15
     assert result.trust_signals.base_trust_score == 75
+
+
+def test_bare_domain_links_normalized_without_false_positives() -> None:
+    """Verify bare profile links normalize to https:// while ignoring bare words/email domains."""
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_htmlbox(
+        fitz.Rect(40, 40, 555, 420),
+        (
+            "<div style='font-family: sans-serif; font-size: 11px;'>"
+            "<p>NGUYỄN NAM — BACKEND ENGINEER</p>"
+            "<p>Profiles: github.com/nngnamm, www.gitlab.com/team-alpha/hustly-core.</p>"
+            "<p>LinkedIn: (linkedin.com/in/nguyen-nam); Repo: github.com/nngnamm/hustly-demo,</p>"
+            "<p>Skills: Git, github, gitlab, LinkedIn, Docker, FastAPI.</p>"
+            "<p>Invalid bare hosts: github.com, gitlab.com, linkedin.com/in/, github.com/a, "
+            "linkedin.com/in/x.</p>"
+            "<p>Email domains must never match as links: user@github.com and "
+            "admin@github.com/org.</p>"
+            "</div>"
+        ),
+    )
+    pdf_bytes = doc.tobytes()
+    doc.close()
+
+    result = process_pdf(pdf_bytes)
+    links = result.detected_links
+    assert "https://github.com/nngnamm" in links
+    assert "https://www.gitlab.com/team-alpha/hustly-core" in links
+    assert "https://linkedin.com/in/nguyen-nam" in links
+    assert "https://github.com/nngnamm/hustly-demo" in links
+    assert len(links) == 4
+    assert all(link.startswith("https://") for link in links)
+    assert all(not link.endswith((".", ",", ")", "]", ";")) for link in links)
+    assert result.trust_signals.github_or_gitlab == 15
+    assert result.trust_signals.linkedin == 15
+
+
+def test_personal_and_edu_email_pii_redaction() -> None:
+    """Verify personal emails redact fully while .edu emails keep domain & +20 trust points."""
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_htmlbox(
+        fitz.Rect(40, 40, 555, 360),
+        (
+            "<div style='font-family: sans-serif; font-size: 11px;'>"
+            "<p>TRẦN NAM — AI ENGINEER</p>"
+            "<p>Personal: student.name@gmail.com | Backup: 0987654321@outlook.com</p>"
+            "<p>University: nam@usth.edu.vn | Exchange: alice@mit.edu</p>"
+            "<p>Phone: 0912345678</p>"
+            "<p>Projects: FastAPI microservices, PyTorch NLP, SQL data pipeline.</p>"
+            "</div>"
+        ),
+    )
+    pdf_bytes = doc.tobytes()
+    doc.close()
+
+    result = process_pdf(pdf_bytes)
+    text = result.sanitized_text
+
+    assert "student.name@gmail.com" not in text
+    assert "@gmail.com" not in text
+    assert "0987654321@outlook.com" not in text
+    assert "@outlook.com" not in text
+    assert "[REDACTED_EMAIL]" in text
+
+    assert "nam@usth.edu.vn" not in text
+    assert "[REDACTED_EDU_EMAIL@usth.edu.vn]" in text
+    assert "alice@mit.edu" not in text
+    assert "[REDACTED_EDU_EMAIL@mit.edu]" in text
+
+    assert "0912345678" not in text
+    assert "[REDACTED_PHONE]" in text
+
+    assert "nam@usth.edu.vn" in result.detected_emails
+    assert result.trust_signals.edu_email == 20
+    assert result.trust_signals.base_trust_score >= 60

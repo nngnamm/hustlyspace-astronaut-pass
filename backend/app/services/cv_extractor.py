@@ -11,7 +11,7 @@ from typing import Any
 from google import genai
 from google.genai import types
 
-from app.core.config import Settings
+from app.core.config import PROMPT_CACHE_VERSION, Settings
 from app.core.logging import get_logger
 from app.db.database import Database
 from app.schemas.models import (
@@ -63,12 +63,9 @@ CANONICAL_TAXONOMY_TEXT = "\n".join(
     f"- {key} ({axis}): {label}" for key, (axis, label) in CANONICAL_SKILLS.items()
 )
 
-CV_CACHE_VERSION = "v2"
-
-
 def cv_cache_key(file_hash: str) -> str:
     """Versioned SQLite cache key so prompt fixes invalidate stale extractions."""
-    return f"{CV_CACHE_VERSION}:{file_hash}"
+    return f"{PROMPT_CACHE_VERSION}:{file_hash}"
 
 
 def _today_date_instruction() -> str:
@@ -504,8 +501,7 @@ def _generate_with_retry(
                 exc,
             )
 
-    fallback_model = settings.gemini_fallback_model.strip()
-    if fallback_model and fallback_model != settings.gemini_model:
+    for fallback_model in settings.fallback_model_list:
         try:
             response = client.models.generate_content(
                 model=fallback_model,
@@ -514,8 +510,8 @@ def _generate_with_retry(
             )
             return response, fallback_model
         except Exception as exc:
+            last_exc = exc
             logger.warning("Gemini fallback model %s failed: %s", fallback_model, exc)
-            raise
 
     assert last_exc is not None
     raise last_exc

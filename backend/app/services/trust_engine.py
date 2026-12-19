@@ -97,6 +97,7 @@ def compute_trust_breakdown(
         effective_rating=effective_rating,
         review_count=review_count,
         dropout_incidents=dropout_incidents,
+        high_dropout_risk=dropout_incidents >= 2,
         badge_label=badge_label,
         badge_tone=badge_tone,
     )

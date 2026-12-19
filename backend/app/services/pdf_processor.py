@@ -16,19 +16,26 @@ SCANNED_TEXT_THRESHOLD = 120
 
 URL_FULL_RE = re.compile(r"https?://[^\s,)>\]\"'<>]+", re.IGNORECASE)
 BARE_GIT_RE = re.compile(
-    r"\b(?:www\.)?(?:github\.com|gitlab\.com)/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?",
+    r"(?<![A-Za-z0-9_@./-])(?:www\.)?(?:github\.com|gitlab\.com)/"
+    r"[A-Za-z0-9][A-Za-z0-9_.-]*[A-Za-z0-9_-]"
+    r"(?:/[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?)?",
     re.IGNORECASE,
 )
 BARE_LINKEDIN_RE = re.compile(
-    r"\b(?:www\.)?linkedin\.com/in/[A-Za-z0-9_.%-]+",
+    r"(?<![A-Za-z0-9_@./-])(?:www\.)?linkedin\.com/in/"
+    r"[A-Za-z0-9][A-Za-z0-9_.%-]*[A-Za-z0-9_%-]",
     re.IGNORECASE,
 )
 BARE_PORTFOLIO_PATH_RE = re.compile(
-    r"\b(?:www\.)?(?:behance\.net|dribbble\.com|kaggle\.com|huggingface\.co)/[A-Za-z0-9_.-]+",
+    r"(?<![A-Za-z0-9_@./-])(?:www\.)?"
+    r"(?:behance\.net|dribbble\.com|kaggle\.com|huggingface\.co)/"
+    r"[A-Za-z0-9][A-Za-z0-9_.-]*[A-Za-z0-9_-]",
     re.IGNORECASE,
 )
 BARE_PORTFOLIO_HOST_RE = re.compile(
-    r"\b[A-Za-z0-9-]+\.(?:vercel\.app|netlify\.app|notion\.site|github\.io)(?:/[^\s,)>\]\"'<>]*)?",
+    r"(?<![A-Za-z0-9_@./-])[A-Za-z0-9-]+\."
+    r"(?:vercel\.app|netlify\.app|notion\.site|github\.io)"
+    r"(?:/[^\s,)>\]\"'<>]*)?",
     re.IGNORECASE,
 )
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
@@ -120,7 +127,10 @@ def _clean_url(raw_url: str) -> str:
     ):
         return ""
 
-    return cleaned
+    netloc = parsed.netloc
+    if parsed.hostname and parsed.hostname != hostname:
+        netloc = netloc.replace(parsed.hostname, hostname, 1)
+    return parsed._replace(scheme=parsed.scheme.lower(), netloc=netloc).geturl()
 
 
 def _canonical_url_key(url: str) -> str:
@@ -185,9 +195,19 @@ def _extract_page_text_column_aware(page: fitz.Page) -> str:
     return unicodedata.normalize("NFC", raw_page)
 
 
+def _redact_email_match(match: re.Match[str]) -> str:
+    """Redact personal email handles while preserving .edu/.edu.vn academic domains."""
+    email = match.group(0)
+    domain = email.split("@", 1)[1].lower()
+    if domain.endswith(".edu") or domain.endswith(".edu.vn"):
+        return f"[REDACTED_EDU_EMAIL@{domain}]"
+    return "[REDACTED_EMAIL]"
+
+
 def _sanitize_text(raw_text: str) -> str:
-    """Redact phone numbers, normalize excessive whitespace, and cap token footprint."""
-    redacted = PHONE_RE.sub("[REDACTED_PHONE]", raw_text)
+    """Redact emails and phone numbers, normalize excessive whitespace, and cap token footprint."""
+    redacted = EMAIL_RE.sub(_redact_email_match, raw_text)
+    redacted = PHONE_RE.sub("[REDACTED_PHONE]", redacted)
     normalized = re.sub(r"[ \t]+", " ", redacted)
     normalized = re.sub(r"\n[ \t]+", "\n", normalized)
     normalized = re.sub(r"\n{3,}", "\n\n", normalized)

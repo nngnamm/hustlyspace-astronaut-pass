@@ -3,6 +3,7 @@ import {
   type AstronautPass,
   type BadgeTone,
   type CrewMatch,
+  type CrewScoreBreakdown,
   type ExecutionMode,
   type ExperienceLevel,
   type GoalType,
@@ -10,6 +11,7 @@ import {
   type JoinStatus,
   type LinkVerifyStatus,
   type MissionMatch,
+  type MissionScoreBreakdown,
   type OnboardResponse,
   type OrganizerFleetRadarResponse,
   type PeerReviewItem,
@@ -205,10 +207,10 @@ export const FLOW_PICKER_ITEMS: {
     tag: 'Team Pool Nâng cấp',
     summary:
       'Thay thế thẻ "1 open" mù mờ trên Team Pool bằng sơ đồ ghế trống cụ thể theo vai trò, điểm khớp bù trừ minh bạch và tín hiệu ưu tiên các Phi thuyền chỉ còn thiếu 1 ghế cuối.',
-    metricLabel: 'Công thức minh bạch',
-    metricValue: '40/35/25',
+    metricLabel: 'Đội 40/35/25 · Thi 5 tiêu chí',
+    metricValue: '2 WSM',
     bullets: [
-      '40% Bù trừ ghế trống · 35% Mục tiêu & Quỹ thời gian · 25% Uy tín phi hành đoàn',
+      'Đội thi: 0.40 Bù trừ ghế + 0.35 Mục tiêu & Thời gian + 0.25 Uy tín · Cuộc thi: 0.35S + 0.25R + 0.20E + 0.10T + 0.10C',
       'Tự động đánh dấu SẮP CẤT CÁNH · GHẾ CUỐI và tác động mở khóa đội hoàn chỉnh',
       'Gửi tín hiệu Xin lên tàu theo từng phiên làm việc độc lập',
     ],
@@ -513,6 +515,7 @@ const FALLBACK_CREWS: SeedCrew[] = [
 
 const TIME_INDEX: Record<TimeBand, number> = { lt5: 0, '5_10': 1, gt10: 2 };
 const TIME_DIST_SCORE: Record<number, number> = { 0: 1.0, 1: 0.6, 2: 0.15 };
+const CREW_TIME_DIST_SCORE: Record<number, number> = { 0: 1.0, 1: 0.6, 2: 0.2 };
 const LEVEL_INDEX: Record<ExperienceLevel, number> = {
   Freshman_Explorer: 0,
   Intermediate_Builder: 1,
@@ -633,6 +636,7 @@ function buildFallbackPass(
         effective_rating: 4.6,
         review_count: 0,
         dropout_incidents: 0,
+        high_dropout_risk: false,
         badge_label: 'Verified Rookie',
         badge_tone: 'cyan',
       },
@@ -734,6 +738,7 @@ function buildFallbackPass(
         effective_rating: 4.25,
         review_count: 0,
         dropout_incidents: 0,
+        high_dropout_risk: false,
         badge_label: 'Verified Rookie',
         badge_tone: 'cyan',
       },
@@ -846,6 +851,7 @@ function buildFallbackPass(
       effective_rating: 4.25,
       review_count: 0,
       dropout_incidents: 0,
+      high_dropout_risk: false,
       badge_label: 'Verified Rookie',
       badge_tone: 'cyan',
     },
@@ -870,37 +876,71 @@ function computeOfflineCrews(astronaut: AstronautPass): CrewMatch[] {
   const maxDemand = Math.max(...Object.values(roleOpenCounts));
 
   const scored = FALLBACK_CREWS.map((crew) => {
-    let roleComplement = 0;
     let fillsOpenSeat = false;
     let matchedSeatRole: RoleType | null = null;
 
     if (crew.open_seats.includes(astronaut.primary_role)) {
-      roleComplement = 1.0;
       fillsOpenSeat = true;
       matchedSeatRole = astronaut.primary_role;
     } else {
-      const sec = crew.open_seats.find(
+      const eligible = crew.open_seats.filter(
         (r) => astronaut.secondary_roles.includes(r) || (astronaut.radar_scores[r] ?? 0) >= 6.0
       );
-      if (sec) {
-        roleComplement = 0.75;
+      if (eligible.length > 0) {
+        eligible.sort(
+          (a, b) =>
+            (astronaut.radar_scores[b] ?? 0) - (astronaut.radar_scores[a] ?? 0) ||
+            (astronaut.secondary_roles.includes(b) ? 1 : 0) -
+              (astronaut.secondary_roles.includes(a) ? 1 : 0)
+        );
         fillsOpenSeat = true;
-        matchedSeatRole = sec;
+        matchedSeatRole = eligible[0];
       }
     }
 
-    const goalMatch = astronaut.goal === crew.goal ? 1.0 : 0.25;
-    const timeDist = Math.abs(TIME_INDEX[astronaut.hours_per_week] - TIME_INDEX[crew.hours_per_week]);
-    const commitAlign = 0.6 * goalMatch + 0.4 * (TIME_DIST_SCORE[timeDist] ?? 0.15);
-    const trustComp =
-      0.5 * (astronaut.trust.effective_rating / 5.0) + 0.5 * (crew.avg_crew_trust / 5.0);
-
-    const raw = 0.4 * roleComplement + 0.35 * commitAlign + 0.25 * trustComp;
-    const adjusted = fillsOpenSeat ? raw : raw * 0.35;
     const isLastSeat = crew.open_seats.length === 1 && fillsOpenSeat;
-    const launchBoost = isLastSeat ? 0.03 : 0;
-    const finalScore = Math.min(0.99, adjusted + launchBoost);
-    const matchPercent = Math.round(Math.min(0.99, Math.max(0.05, finalScore)) * 100);
+
+    // 1. Role Complement (0.40)
+    let roleComp: number;
+    if (fillsOpenSeat && matchedSeatRole) {
+      const roleBase = matchedSeatRole === astronaut.primary_role ? 0.72 : 0.58;
+      const skillFactor = Math.min(
+        1.0,
+        Math.max(0.0, (astronaut.radar_scores[matchedSeatRole] ?? 1.5) / 10)
+      );
+      roleComp = Math.min(1.0, roleBase + 0.28 * skillFactor);
+      if (isLastSeat) {
+        roleComp = Math.min(1.0, roleComp + 0.06);
+      }
+    } else {
+      const bestOpen =
+        crew.open_seats.length > 0
+          ? Math.max(...crew.open_seats.map((r) => (astronaut.radar_scores[r] ?? 1.5) / 10))
+          : 0.0;
+      roleComp = Math.min(0.2, bestOpen * 0.2);
+    }
+
+    // 2. Goal & Time Alignment (0.35)
+    const goalFit = astronaut.goal === crew.goal ? 1.0 : 0.25;
+    const timeDist = Math.abs(TIME_INDEX[astronaut.hours_per_week] - TIME_INDEX[crew.hours_per_week]);
+    const timeFit = CREW_TIME_DIST_SCORE[timeDist] ?? 0.2;
+    const goalTime = 0.55 * goalFit + 0.45 * timeFit;
+
+    // 3. Trust Score (0.25)
+    const baseTrust = Math.max(0.0, Math.min(1.0, (astronaut.trust.effective_rating - 1.0) / 4.0));
+    const isHighRisk = astronaut.trust.high_dropout_risk || astronaut.trust.dropout_incidents >= 2;
+    const trustVal = isHighRisk ? Math.min(0.15, baseTrust * 0.25) : baseTrust;
+
+    const breakdown: CrewScoreBreakdown = {
+      role_complement: Number((roleComp * 100).toFixed(1)),
+      goal_time_alignment: Number((goalTime * 100).toFixed(1)),
+      trust_score: Number((trustVal * 100).toFixed(1)),
+    };
+    const weightedPct =
+      0.4 * breakdown.role_complement +
+      0.35 * breakdown.goal_time_alignment +
+      0.25 * breakdown.trust_score;
+    const matchPercent = Math.round(weightedPct);
 
     const filled = [...crew.filled_roles];
     const open = [...crew.open_seats];
@@ -937,13 +977,7 @@ function computeOfflineCrews(astronaut: AstronautPass): CrewMatch[] {
       open_seats: open,
       avg_crew_trust: crew.avg_crew_trust,
       match_percent: matchPercent,
-      score_breakdown: {
-        role_complement: Number(roleComplement.toFixed(3)),
-        commitment_alignment: Number(commitAlign.toFixed(3)),
-        trust_component: Number(trustComp.toFixed(3)),
-        mismatch_penalty_applied: fillsOpenSeat ? 0 : 1,
-        launch_ready_boost: launchBoost,
-      },
+      score_breakdown: breakdown,
       fills_open_seat: fillsOpenSeat,
       matched_seat_role: matchedSeatRole,
       is_last_seat_to_launch: isLastSeat,
@@ -956,43 +990,229 @@ function computeOfflineCrews(astronaut: AstronautPass): CrewMatch[] {
       ripple_impact_note: rippleNote,
       is_synthetic: true,
     };
-    return { match, finalScore };
+    return { match, weightedPct };
   });
 
-  scored.sort((a, b) => b.match.match_percent - a.match.match_percent || b.finalScore - a.finalScore);
+  scored.sort(
+    (a, b) =>
+      b.match.match_percent - a.match.match_percent ||
+      b.weightedPct - a.weightedPct ||
+      Number(b.match.is_last_seat_to_launch) - Number(a.match.is_last_seat_to_launch) ||
+      b.match.avg_crew_trust - a.match.avg_crew_trust ||
+      a.match.crew_id.localeCompare(b.match.crew_id)
+  );
   return scored.map((s) => s.match);
+}
+
+const CATEGORY_DOMAIN_RULES: ReadonlyArray<{
+  tokens: ReadonlySet<string>;
+  axes: readonly RoleType[];
+  skills: ReadonlySet<string>;
+}> = [
+  {
+    tokens: new Set(['ai', 'data', 'ml', 'datathon', 'analytics', 'nlp', 'llm', 'science']),
+    axes: ['Data'],
+    skills: new Set([
+      'machine_learning',
+      'nlp_llm',
+      'deep_learning_cv',
+      'data_analytics',
+      'data_engineering',
+      'sql_bi',
+    ]),
+  },
+  {
+    tokens: new Set([
+      'business',
+      'case',
+      'strategy',
+      'fintech',
+      'startup',
+      'ideathon',
+      'sustainability',
+      'finance',
+    ]),
+    axes: ['BA'],
+    skills: new Set([
+      'business_analysis',
+      'financial_modeling',
+      'market_research',
+      'product_strategy',
+      'pitching_storytelling',
+      'project_management',
+    ]),
+  },
+  {
+    tokens: new Set(['design', 'ux', 'ui', 'product', 'creative', 'branding']),
+    axes: ['Design'],
+    skills: new Set([
+      'ui_ux_design',
+      'prototyping_figma',
+      'user_research',
+      'graphic_branding',
+      'motion_video',
+      'product_strategy',
+    ]),
+  },
+  {
+    tokens: new Set([
+      'software',
+      'cloud',
+      'tech',
+      'hackathon',
+      'engineering',
+      'opensource',
+      'web',
+      'mobile',
+      'dev',
+    ]),
+    axes: ['Dev'],
+    skills: new Set([
+      'backend_api',
+      'frontend_web',
+      'devops_cloud',
+      'system_architecture',
+      'mobile_app',
+      'embedded_iot',
+    ]),
+  },
+];
+
+function computeOfflineCategoryMatchFromText(
+  astronaut: AstronautPass,
+  categoryText: string,
+  fallbackRoles: RoleType[]
+): number {
+  const tokens = new Set(categoryText.toLowerCase().match(/[a-z0-9]+/g) ?? []);
+  const domainAxes: RoleType[] = [];
+  const domainSkills = new Set<string>();
+
+  for (const rule of CATEGORY_DOMAIN_RULES) {
+    let matched = false;
+    for (const tok of tokens) {
+      if (rule.tokens.has(tok)) {
+        matched = true;
+        break;
+      }
+    }
+    if (matched) {
+      for (const axis of rule.axes) {
+        if (!domainAxes.includes(axis)) domainAxes.push(axis);
+      }
+      for (const sk of rule.skills) domainSkills.add(sk);
+    }
+  }
+
+  const activeAxes: RoleType[] =
+    domainAxes.length > 0
+      ? domainAxes
+      : fallbackRoles.length > 0
+        ? [...fallbackRoles]
+        : [astronaut.primary_role];
+
+  const bestDomainRadar =
+    Math.max(...activeAxes.map((ax) => astronaut.radar_scores[ax] ?? 1.5)) / 10;
+
+  let axisBonus = 0.2;
+  if (activeAxes.includes(astronaut.primary_role)) {
+    axisBonus = 1.0;
+  } else if (astronaut.secondary_roles.some((r) => activeAxes.includes(r))) {
+    axisBonus = 0.7;
+  }
+  const axisBase = 0.65 * bestDomainRadar + 0.35 * axisBonus;
+
+  let categoryScore = axisBase;
+  if (astronaut.skills.length > 0 && domainSkills.size > 0) {
+    const matchedCount = astronaut.skills.filter((sk) => domainSkills.has(sk.skill_key)).length;
+    const skillOverlap = Math.min(1.0, matchedCount / Math.min(astronaut.skills.length, 3));
+    categoryScore = 0.7 * axisBase + 0.3 * skillOverlap;
+  }
+  return Math.min(1.0, Math.max(0.0, categoryScore));
+}
+
+function computeOfflineCategoryMatch(astronaut: AstronautPass, mission: SeedMission): number {
+  return computeOfflineCategoryMatchFromText(astronaut, mission.category, mission.required_roles);
 }
 
 function computeOfflineMissions(astronaut: AstronautPass): MissionMatch[] {
   const scored = FALLBACK_MISSIONS.map((m) => {
-    const norms = m.required_roles.map((r) => (astronaut.radar_scores[r] ?? 1.5) / 10);
-    const bestRole = m.required_roles.reduce((best, r) =>
-      (astronaut.radar_scores[r] ?? 1.5) > (astronaut.radar_scores[best] ?? 1.5) ? r : best
-    );
-    const skillRel = 0.7 * Math.max(...norms) + 0.3 * (norms.reduce((a, b) => a + b, 0) / norms.length);
-    const goalMatch = astronaut.goal === m.target_goal ? 1.0 : 0.25;
-    const timeDist = Math.abs(TIME_INDEX[astronaut.hours_per_week] - TIME_INDEX[m.intensity]);
-    const commitFit = 0.55 * goalMatch + 0.45 * (TIME_DIST_SCORE[timeDist] ?? 0.15);
+    // 1. S — Skill Match (0.35)
+    let bestRole: RoleType = astronaut.primary_role;
+    let skillScore: number;
+    if (m.required_roles.length > 0) {
+      bestRole = m.required_roles.reduce((best, r) =>
+        (astronaut.radar_scores[r] ?? 1.5) > (astronaut.radar_scores[best] ?? 1.5) ? r : best
+      );
+      const norms = m.required_roles.map((r) =>
+        Math.min(1.0, Math.max(0.0, (astronaut.radar_scores[r] ?? 1.5) / 10))
+      );
+      skillScore = norms.reduce((a, b) => a + b, 0) / norms.length;
+    } else {
+      skillScore = Math.min(1.0, Math.max(0.0, (astronaut.radar_scores[bestRole] ?? 1.5) / 10));
+    }
+
+    // 2. R — Requirement Match (0.25)
+    let roleReqFit = 0.35;
+    if (m.required_roles.length === 0 || m.required_roles.includes(astronaut.primary_role)) {
+      roleReqFit = 1.0;
+    } else if (astronaut.secondary_roles.some((r) => m.required_roles.includes(r))) {
+      roleReqFit = 0.75;
+    }
+    const goalFit = astronaut.goal === m.target_goal ? 1.0 : 0.25;
+    const requirementScore = 0.6 * roleReqFit + 0.4 * goalFit;
+
+    // 3. E — Experience Match (0.20)
     const levelDist = Math.abs(LEVEL_INDEX[astronaut.experience_level] - LEVEL_INDEX[m.difficulty_level]);
-    const levelFit = LEVEL_DIST_SCORE[levelDist] ?? 0.35;
-    const finalScore = 0.45 * skillRel + 0.35 * commitFit + 0.2 * levelFit;
-    const matchPercent = Math.round(Math.min(0.99, Math.max(0.05, finalScore)) * 100);
+    const experienceScore = LEVEL_DIST_SCORE[levelDist] ?? 0.35;
+
+    // 4. T — Timeline Match (0.10)
+    const timeDist = Math.abs(TIME_INDEX[astronaut.hours_per_week] - TIME_INDEX[m.intensity]);
+    const timelineScore = TIME_DIST_SCORE[timeDist] ?? 0.15;
+
+    // 5. C — Category Match (0.10)
+    const categoryScore = computeOfflineCategoryMatch(astronaut, m);
+
+    const breakdown: MissionScoreBreakdown = {
+      skill_match: Number((skillScore * 100).toFixed(1)),
+      requirement_match: Number((requirementScore * 100).toFixed(1)),
+      experience_match: Number((experienceScore * 100).toFixed(1)),
+      timeline_match: Number((timelineScore * 100).toFixed(1)),
+      category_match: Number((categoryScore * 100).toFixed(1)),
+    };
+    const weightedPct =
+      0.35 * breakdown.skill_match +
+      0.25 * breakdown.requirement_match +
+      0.2 * breakdown.experience_match +
+      0.1 * breakdown.timeline_match +
+      0.1 * breakdown.category_match;
+    const matchPercent = Math.round(weightedPct);
+
+    const criteria: Array<[string, number, number]> = [
+      ['Kỹ năng', breakdown.skill_match, 0.35],
+      ['Yêu cầu vai trò & mục tiêu', breakdown.requirement_match, 0.25],
+      ['Kinh nghiệm', breakdown.experience_match, 0.2],
+      ['Thời gian', breakdown.timeline_match, 0.1],
+      ['Lĩnh vực', breakdown.category_match, 0.1],
+    ];
+    const topTwo = [...criteria].sort((a, b) => b[1] - a[1] || b[2] - a[2]).slice(0, 2);
+    const highlights = topTwo.map(([label, score]) => `${label} (${Math.round(score)}%)`).join(' & ');
 
     const match: MissionMatch = {
       ...m,
       match_percent: matchPercent,
-      score_breakdown: {
-        skill_relevance: Number(skillRel.toFixed(3)),
-        commitment_fit: Number(commitFit.toFixed(3)),
-        level_fit: Number(levelFit.toFixed(3)),
-      },
-      explanation: `Phát huy thế mạnh ${bestRole} (${(astronaut.radar_scores[bestRole] ?? 1.5).toFixed(1)}/10) cho sân chơi ${m.name}.`,
+      score_breakdown: breakdown,
+      explanation: `Nổi bật ở ${highlights} • Phát huy thế mạnh ${bestRole} (${(astronaut.radar_scores[bestRole] ?? 1.5).toFixed(1)}/10) cho sân chơi ${m.name}.`,
       is_synthetic: true,
     };
-    return { match, finalScore };
+    return { match, weightedPct };
   });
 
-  scored.sort((a, b) => b.match.match_percent - a.match.match_percent || b.finalScore - a.finalScore);
+  scored.sort(
+    (a, b) =>
+      b.match.match_percent - a.match.match_percent ||
+      b.weightedPct - a.weightedPct ||
+      a.match.mission_id.localeCompare(b.match.mission_id)
+  );
   return scored.map((s) => s.match);
 }
 
@@ -1126,6 +1346,7 @@ export function offlineSubmitPeerReview(payload: PeerReviewRequest): PeerReviewR
     effective_rating: eff,
     review_count: history.length,
     dropout_incidents: dropouts,
+    high_dropout_risk: dropouts >= 2,
     badge_label: badgeLabel,
     badge_tone: badgeTone,
   };

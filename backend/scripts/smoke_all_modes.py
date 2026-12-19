@@ -67,8 +67,9 @@ def build_two_column_multidisciplinary_vn_cv() -> bytes:
             (
                 "THÔNG TIN LIÊN HỆ\n"
                 "Email: minh.nguyen@hust.edu.vn\n"
+                "Personal: anhtt200406@gmail.com\n"
                 "SĐT: 0912345678\n"
-                "https://github.com/torvalds\n"
+                "github.com/torvalds\n"
                 "https://github.com/hustly-nonexistent-user-999999\n\n"
                 "KỸ NĂNG CHÍNH\n"
                 "- Backend API: Python, FastAPI, Docker, PostgreSQL\n"
@@ -107,8 +108,8 @@ def build_two_column_multidisciplinary_vn_cv() -> bytes:
             fitz.Rect(40, 100, 250, 420),
             (
                 "<div style='font-family: sans-serif; font-size: 9.5px;'>"
-                "<p>Email: minh.nguyen@hust.edu.vn | SĐT: 0912345678</p>"
-                "<p>https://github.com/torvalds</p>"
+                "<p>Email: minh.nguyen@hust.edu.vn | anhtt200406@gmail.com | SĐT: 0912345678</p>"
+                "<p>github.com/torvalds</p>"
                 "<p>https://github.com/hustly-nonexistent-user-999999</p>"
                 "<p>Python, FastAPI, React, Docker, SQL, Business Analysis, Figma</p>"
                 "</div>"
@@ -188,6 +189,10 @@ def _run_case(
     verified_summary = ", ".join(
         f"{v.platform}:{v.status}(+{v.points_awarded})" for v in link_outcome.link_verifications
     )
+    torvalds_status = next(
+        (v.status for v in link_outcome.link_verifications if v.url == "https://github.com/torvalds"),
+        None,
+    )
     return {
         "case": label,
         "mode": extracted.telemetry.execution_mode,
@@ -199,6 +204,9 @@ def _run_case(
         "latency_ms": extracted.telemetry.latency_ms,
         "headline": extracted.summary_headline,
         "warnings": [*extracted.ambiguities, *link_outcome.ambiguities],
+        "zero_gmail_leak": "@gmail.com" not in processed.sanitized_text,
+        "bare_torvalds_normalized": "https://github.com/torvalds" in processed.detected_links,
+        "bare_torvalds_status": torvalds_status,
     }
 
 
@@ -270,6 +278,12 @@ def main() -> int:
         print(f"\n[{row['case']}] ({row['mode']})")
         print(f"  Headline : {row['headline']}")
         print(f"  Links    : {row['verified_links']}")
+        print(f"  PII Check: zero_gmail_leak={row['zero_gmail_leak']}")
+        if row["bare_torvalds_normalized"]:
+            print(
+                "  Bare Link: github.com/torvalds -> https://github.com/torvalds "
+                f"({row['bare_torvalds_status']})"
+            )
         if row["warnings"]:
             for warning in row["warnings"]:
                 print(f"  Warning  : {warning}")

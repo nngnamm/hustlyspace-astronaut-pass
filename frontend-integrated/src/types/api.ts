@@ -91,6 +91,7 @@ export interface TrustBreakdown {
   effective_rating: number;
   review_count: number;
   dropout_incidents: number;
+  high_dropout_risk: boolean;
   badge_label: string;
   badge_tone: BadgeTone;
 }
@@ -121,6 +122,20 @@ export interface AstronautPass {
   telemetry: UsageTelemetry;
 }
 
+export interface CrewScoreBreakdown {
+  role_complement: number;
+  goal_time_alignment: number;
+  trust_score: number;
+}
+
+export interface MissionScoreBreakdown {
+  skill_match: number;
+  requirement_match: number;
+  experience_match: number;
+  timeline_match: number;
+  category_match: number;
+}
+
 export interface MissionMatch {
   mission_id: string;
   name: string;
@@ -133,7 +148,7 @@ export interface MissionMatch {
   difficulty_level: ExperienceLevel;
   required_roles: RoleType[];
   match_percent: number;
-  score_breakdown: Record<string, number>;
+  score_breakdown: MissionScoreBreakdown;
   explanation: string;
   is_synthetic: boolean;
 }
@@ -150,7 +165,7 @@ export interface CrewMatch {
   open_seats: RoleType[];
   avg_crew_trust: number;
   match_percent: number;
-  score_breakdown: Record<string, number>;
+  score_breakdown: CrewScoreBreakdown;
   fills_open_seat: boolean;
   matched_seat_role: RoleType | null;
   is_last_seat_to_launch: boolean;

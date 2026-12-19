@@ -604,16 +604,12 @@
           },
           "match_percent": {
             "type": "integer",
-            "maximum": 99.0,
+            "maximum": 100.0,
             "minimum": 0.0,
             "title": "Match Percent"
           },
           "score_breakdown": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "type": "object",
-            "title": "Score Breakdown"
+            "$ref": "#/components/schemas/CrewScoreBreakdown"
           },
           "fills_open_seat": {
             "type": "boolean",
@@ -685,6 +681,36 @@
         ],
         "title": "CrewMatch",
         "description": "Scored complementary team (spaceship) recommendation."
+      },
+      "CrewScoreBreakdown": {
+        "properties": {
+          "role_complement": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Role Complement"
+          },
+          "goal_time_alignment": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Goal Time Alignment"
+          },
+          "trust_score": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Trust Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role_complement",
+          "goal_time_alignment",
+          "trust_score"
+        ],
+        "title": "CrewScoreBreakdown",
+        "description": "3-criteria MCDA Weighted Sum Model (WSM) breakdown for crew matching (0..100)."
       },
       "HTTPValidationError": {
         "properties": {
@@ -881,16 +907,12 @@
           },
           "match_percent": {
             "type": "integer",
-            "maximum": 99.0,
+            "maximum": 100.0,
             "minimum": 0.0,
             "title": "Match Percent"
           },
           "score_breakdown": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "type": "object",
-            "title": "Score Breakdown"
+            "$ref": "#/components/schemas/MissionScoreBreakdown"
           },
           "explanation": {
             "type": "string",
@@ -920,6 +942,50 @@
         ],
         "title": "MissionMatch",
         "description": "Scored competition (planet) recommendation."
+      },
+      "MissionScoreBreakdown": {
+        "properties": {
+          "skill_match": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Skill Match"
+          },
+          "requirement_match": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Requirement Match"
+          },
+          "experience_match": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Experience Match"
+          },
+          "timeline_match": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Timeline Match"
+          },
+          "category_match": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Category Match"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill_match",
+          "requirement_match",
+          "experience_match",
+          "timeline_match",
+          "category_match"
+        ],
+        "title": "MissionScoreBreakdown",
+        "description": "5-criteria MCDA Weighted Sum Model (WSM) breakdown for mission matching (0..100)."
       },
       "OnboardResponse": {
         "properties": {
@@ -1548,6 +1614,11 @@
             "minimum": 0.0,
             "title": "Dropout Incidents",
             "default": 0
+          },
+          "high_dropout_risk": {
+            "type": "boolean",
+            "title": "High Dropout Risk",
+            "default": false
           },
           "badge_label": {
             "type": "string",
