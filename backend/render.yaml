@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: hustlyspace-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.5-flash
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      - key: DATABASE_PATH
+        value: ./data/hustly.db
+      - key: MAX_PDF_MB
+        value: "5"

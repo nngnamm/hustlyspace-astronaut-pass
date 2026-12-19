@@ -1,0 +1,1732 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hustlyspace Astronaut Pass & Mission Radar API",
+    "description": "Production backend for Hustlyspace (HACK@HUSTLY 2026): column-aware PDF CV analysis, deterministic complementary crew & mission matching, and Bayesian peer trust scoring.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "Meta"
+        ],
+        "summary": "Root",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RootResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "Hustlyspace API v1"
+        ],
+        "summary": "Health Check",
+        "description": "Return service health, Gemini configuration state, and SQLite status.",
+        "operationId": "health_check_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/samples": {
+      "get": {
+        "tags": [
+          "Hustlyspace API v1"
+        ],
+        "summary": "Get Sample Cvs",
+        "description": "Return the 3 pre-cached sample CVs for 1-click onboarding.",
+        "operationId": "get_sample_cvs_api_v1_samples_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SampleCVOption"
+                  },
+                  "type": "array",
+                  "title": "Response Get Sample Cvs Api V1 Samples Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizer/fleet-radar": {
+      "get": {
+        "tags": [
+          "Hustlyspace API v1"
+        ],
+        "summary": "Get Organizer Fleet Radar",
+        "description": "Return zero-LLM fleet scarcity intelligence, bottlenecks, and launch-ready ships.",
+        "operationId": "get_organizer_fleet_radar_api_v1_organizer_fleet_radar_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerFleetRadarResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/astronaut/onboard": {
+      "post": {
+        "tags": [
+          "Hustlyspace API v1"
+        ],
+        "summary": "Onboard Astronaut",
+        "description": "Onboard an astronaut via PDF upload or 1-click sample CV and return top recommendations.",
+        "operationId": "onboard_astronaut_api_v1_astronaut_onboard_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_onboard_astronaut_api_v1_astronaut_onboard_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/astronaut/{astronaut_id}": {
+      "get": {
+        "tags": [
+          "Hustlyspace API v1"
+        ],
+        "summary": "Get Astronaut",
+        "description": "Retrieve persisted AstronautPass with current trust score and session-scoped joins.",
+        "operationId": "get_astronaut_api_v1_astronaut__astronaut_id__get",
+        "parameters": [
+          {
+            "name": "astronaut_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Astronaut Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/match/recalculate": {
+      "post": {
+        "tags": [
+          "Hustlyspace API v1"
+        ],
+        "summary": "Recalculate Matches",
+        "description": "Update filters or human-in-the-loop role/radar overrides and re-rank with 0 LLM tokens.",
+        "operationId": "recalculate_matches_api_v1_match_recalculate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecalculateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/crews/{crew_id}/join": {
+      "post": {
+        "tags": [
+          "Hustlyspace API v1"
+        ],
+        "summary": "Join Crew",
+        "description": "Record a session-scoped crew join request and return updated open seats for this session.",
+        "operationId": "join_crew_api_v1_crews__crew_id__join_post",
+        "parameters": [
+          {
+            "name": "crew_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Crew Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinCrewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinCrewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reviews": {
+      "post": {
+        "tags": [
+          "Hustlyspace API v1"
+        ],
+        "summary": "Submit Peer Review",
+        "description": "Persist peer review, recompute Bayesian trust score & badge, and re-rank top crews.",
+        "operationId": "submit_peer_review_api_v1_reviews_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeerReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeerReviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reviews/{astronaut_id}": {
+      "get": {
+        "tags": [
+          "Hustlyspace API v1"
+        ],
+        "summary": "Get Peer Reviews",
+        "description": "Return peer review history and current Bayesian trust breakdown for an astronaut.",
+        "operationId": "get_peer_reviews_api_v1_reviews__astronaut_id__get",
+        "parameters": [
+          {
+            "name": "astronaut_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Astronaut Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewHistoryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AstronautPass": {
+        "properties": {
+          "astronaut_id": {
+            "type": "string",
+            "title": "Astronaut Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "primary_role": {
+            "type": "string",
+            "enum": [
+              "Dev",
+              "Data",
+              "BA",
+              "Design"
+            ],
+            "title": "Primary Role"
+          },
+          "secondary_roles": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "Dev",
+                "Data",
+                "BA",
+                "Design"
+              ]
+            },
+            "type": "array",
+            "title": "Secondary Roles"
+          },
+          "experience_level": {
+            "type": "string",
+            "enum": [
+              "Freshman_Explorer",
+              "Intermediate_Builder",
+              "Competition_Ready",
+              "Industry_Intern"
+            ],
+            "title": "Experience Level"
+          },
+          "summary_headline": {
+            "type": "string",
+            "title": "Summary Headline"
+          },
+          "goal": {
+            "type": "string",
+            "enum": [
+              "try_hard",
+              "explore"
+            ],
+            "title": "Goal"
+          },
+          "hours_per_week": {
+            "type": "string",
+            "enum": [
+              "lt5",
+              "5_10",
+              "gt10"
+            ],
+            "title": "Hours Per Week"
+          },
+          "radar_scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "enum": [
+                "Dev",
+                "Data",
+                "BA",
+                "Design"
+              ]
+            },
+            "type": "object",
+            "title": "Radar Scores"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillEvidence"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "ambiguities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ambiguities"
+          },
+          "trust": {
+            "$ref": "#/components/schemas/TrustBreakdown"
+          },
+          "telemetry": {
+            "$ref": "#/components/schemas/UsageTelemetry"
+          }
+        },
+        "type": "object",
+        "required": [
+          "astronaut_id",
+          "display_name",
+          "primary_role",
+          "experience_level",
+          "summary_headline",
+          "goal",
+          "hours_per_week",
+          "radar_scores",
+          "trust",
+          "telemetry"
+        ],
+        "title": "AstronautPass",
+        "description": "Canonical student profile and session identity."
+      },
+      "Body_onboard_astronaut_api_v1_astronaut_onboard_post": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "sample_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Id"
+          },
+          "goal": {
+            "type": "string",
+            "enum": [
+              "try_hard",
+              "explore"
+            ],
+            "title": "Goal",
+            "default": "try_hard"
+          },
+          "hours_per_week": {
+            "type": "string",
+            "enum": [
+              "lt5",
+              "5_10",
+              "gt10"
+            ],
+            "title": "Hours Per Week",
+            "default": "5_10"
+          }
+        },
+        "type": "object",
+        "title": "Body_onboard_astronaut_api_v1_astronaut_onboard_post"
+      },
+      "CrewMatch": {
+        "properties": {
+          "crew_id": {
+            "type": "string",
+            "title": "Crew Id"
+          },
+          "ship_name": {
+            "type": "string",
+            "title": "Ship Name"
+          },
+          "mission_id": {
+            "type": "string",
+            "title": "Mission Id"
+          },
+          "mission_name": {
+            "type": "string",
+            "title": "Mission Name"
+          },
+          "goal": {
+            "type": "string",
+            "enum": [
+              "try_hard",
+              "explore"
+            ],
+            "title": "Goal"
+          },
+          "hours_per_week": {
+            "type": "string",
+            "enum": [
+              "lt5",
+              "5_10",
+              "gt10"
+            ],
+            "title": "Hours Per Week"
+          },
+          "max_seats": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 2.0,
+            "title": "Max Seats"
+          },
+          "filled_roles": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "Dev",
+                "Data",
+                "BA",
+                "Design"
+              ]
+            },
+            "type": "array",
+            "title": "Filled Roles"
+          },
+          "open_seats": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "Dev",
+                "Data",
+                "BA",
+                "Design"
+              ]
+            },
+            "type": "array",
+            "title": "Open Seats"
+          },
+          "avg_crew_trust": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Avg Crew Trust"
+          },
+          "match_percent": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 0.0,
+            "title": "Match Percent"
+          },
+          "score_breakdown": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Score Breakdown"
+          },
+          "fills_open_seat": {
+            "type": "boolean",
+            "title": "Fills Open Seat"
+          },
+          "matched_seat_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Dev",
+                  "Data",
+                  "BA",
+                  "Design"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Seat Role"
+          },
+          "is_last_seat_to_launch": {
+            "type": "boolean",
+            "title": "Is Last Seat To Launch"
+          },
+          "join_status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "requested",
+              "joined"
+            ],
+            "title": "Join Status",
+            "default": "open"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "ripple_impact_note": {
+            "type": "string",
+            "title": "Ripple Impact Note",
+            "default": ""
+          },
+          "is_synthetic": {
+            "type": "boolean",
+            "title": "Is Synthetic",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "crew_id",
+          "ship_name",
+          "mission_id",
+          "mission_name",
+          "goal",
+          "hours_per_week",
+          "max_seats",
+          "filled_roles",
+          "open_seats",
+          "avg_crew_trust",
+          "match_percent",
+          "score_breakdown",
+          "fills_open_seat",
+          "is_last_seat_to_launch",
+          "explanation"
+        ],
+        "title": "CrewMatch",
+        "description": "Scored complementary team (spaceship) recommendation."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "ai_configured": {
+            "type": "boolean",
+            "title": "Ai Configured"
+          },
+          "gemini_model": {
+            "type": "string",
+            "title": "Gemini Model"
+          },
+          "db_status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "title": "Db Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ai_configured",
+          "gemini_model",
+          "db_status"
+        ],
+        "title": "HealthResponse",
+        "description": "Health check contract."
+      },
+      "JoinCrewRequest": {
+        "properties": {
+          "astronaut_id": {
+            "type": "string",
+            "title": "Astronaut Id"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "astronaut_id"
+        ],
+        "title": "JoinCrewRequest",
+        "description": "Session-scoped join request payload."
+      },
+      "JoinCrewResponse": {
+        "properties": {
+          "crew": {
+            "$ref": "#/components/schemas/CrewMatch"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "crew",
+          "message"
+        ],
+        "title": "JoinCrewResponse",
+        "description": "Updated crew card and confirmation message after joining."
+      },
+      "LaunchReadyShipItem": {
+        "properties": {
+          "crew_id": {
+            "type": "string",
+            "title": "Crew Id"
+          },
+          "ship_name": {
+            "type": "string",
+            "title": "Ship Name"
+          },
+          "mission_name": {
+            "type": "string",
+            "title": "Mission Name"
+          },
+          "missing_role": {
+            "type": "string",
+            "enum": [
+              "Dev",
+              "Data",
+              "BA",
+              "Design"
+            ],
+            "title": "Missing Role"
+          },
+          "avg_crew_trust": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Avg Crew Trust"
+          }
+        },
+        "type": "object",
+        "required": [
+          "crew_id",
+          "ship_name",
+          "mission_name",
+          "missing_role",
+          "avg_crew_trust"
+        ],
+        "title": "LaunchReadyShipItem",
+        "description": "Ship that is exactly 1 seat away from full launch readiness."
+      },
+      "MissionMatch": {
+        "properties": {
+          "mission_id": {
+            "type": "string",
+            "title": "Mission Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "planet_theme": {
+            "type": "string",
+            "title": "Planet Theme"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "deadline_label": {
+            "type": "string",
+            "title": "Deadline Label"
+          },
+          "prize_pool_label": {
+            "type": "string",
+            "title": "Prize Pool Label"
+          },
+          "intensity": {
+            "type": "string",
+            "enum": [
+              "lt5",
+              "5_10",
+              "gt10"
+            ],
+            "title": "Intensity"
+          },
+          "target_goal": {
+            "type": "string",
+            "enum": [
+              "try_hard",
+              "explore"
+            ],
+            "title": "Target Goal"
+          },
+          "difficulty_level": {
+            "type": "string",
+            "enum": [
+              "Freshman_Explorer",
+              "Intermediate_Builder",
+              "Competition_Ready",
+              "Industry_Intern"
+            ],
+            "title": "Difficulty Level"
+          },
+          "required_roles": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "Dev",
+                "Data",
+                "BA",
+                "Design"
+              ]
+            },
+            "type": "array",
+            "title": "Required Roles"
+          },
+          "match_percent": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 0.0,
+            "title": "Match Percent"
+          },
+          "score_breakdown": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Score Breakdown"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "is_synthetic": {
+            "type": "boolean",
+            "title": "Is Synthetic",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "mission_id",
+          "name",
+          "planet_theme",
+          "category",
+          "deadline_label",
+          "prize_pool_label",
+          "intensity",
+          "target_goal",
+          "difficulty_level",
+          "required_roles",
+          "match_percent",
+          "score_breakdown",
+          "explanation"
+        ],
+        "title": "MissionMatch",
+        "description": "Scored competition (planet) recommendation."
+      },
+      "OnboardResponse": {
+        "properties": {
+          "astronaut_pass": {
+            "$ref": "#/components/schemas/AstronautPass"
+          },
+          "top_missions": {
+            "items": {
+              "$ref": "#/components/schemas/MissionMatch"
+            },
+            "type": "array",
+            "title": "Top Missions"
+          },
+          "top_crews": {
+            "items": {
+              "$ref": "#/components/schemas/CrewMatch"
+            },
+            "type": "array",
+            "title": "Top Crews"
+          },
+          "all_crews_count": {
+            "type": "integer",
+            "title": "All Crews Count"
+          },
+          "all_missions_count": {
+            "type": "integer",
+            "title": "All Missions Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "astronaut_pass",
+          "top_missions",
+          "top_crews",
+          "all_crews_count",
+          "all_missions_count"
+        ],
+        "title": "OnboardResponse",
+        "description": "Unified response for onboarding, session retrieval, and recalculation."
+      },
+      "OrganizerFleetRadarResponse": {
+        "properties": {
+          "total_missions": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Missions"
+          },
+          "total_ships": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Ships"
+          },
+          "launch_ready_ships_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Launch Ready Ships Count"
+          },
+          "total_open_seats": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Open Seats"
+          },
+          "role_demand": {
+            "items": {
+              "$ref": "#/components/schemas/RoleDemandItem"
+            },
+            "type": "array",
+            "title": "Role Demand"
+          },
+          "bottleneck_role": {
+            "type": "string",
+            "enum": [
+              "Dev",
+              "Data",
+              "BA",
+              "Design"
+            ],
+            "title": "Bottleneck Role"
+          },
+          "launch_ready_ships": {
+            "items": {
+              "$ref": "#/components/schemas/LaunchReadyShipItem"
+            },
+            "type": "array",
+            "title": "Launch Ready Ships"
+          },
+          "recommended_organizer_action": {
+            "type": "string",
+            "title": "Recommended Organizer Action"
+          },
+          "is_synthetic": {
+            "type": "boolean",
+            "title": "Is Synthetic",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_missions",
+          "total_ships",
+          "launch_ready_ships_count",
+          "total_open_seats",
+          "role_demand",
+          "bottleneck_role",
+          "launch_ready_ships",
+          "recommended_organizer_action"
+        ],
+        "title": "OrganizerFleetRadarResponse",
+        "description": "Zero-LLM fleet intelligence dashboard payload for competition organizers."
+      },
+      "PeerReviewItem": {
+        "properties": {
+          "review_id": {
+            "type": "string",
+            "title": "Review Id"
+          },
+          "astronaut_id": {
+            "type": "string",
+            "title": "Astronaut Id"
+          },
+          "reviewer_name": {
+            "type": "string",
+            "title": "Reviewer Name"
+          },
+          "mission_name": {
+            "type": "string",
+            "title": "Mission Name"
+          },
+          "deadline_score": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Deadline Score"
+          },
+          "contribution_score": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Contribution Score"
+          },
+          "communication_score": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Communication Score"
+          },
+          "weighted_score": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Weighted Score"
+          },
+          "dropped_out": {
+            "type": "boolean",
+            "title": "Dropped Out"
+          },
+          "comment": {
+            "type": "string",
+            "title": "Comment"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "review_id",
+          "astronaut_id",
+          "reviewer_name",
+          "mission_name",
+          "deadline_score",
+          "contribution_score",
+          "communication_score",
+          "weighted_score",
+          "dropped_out",
+          "comment",
+          "created_at"
+        ],
+        "title": "PeerReviewItem",
+        "description": "Persisted peer review record."
+      },
+      "PeerReviewRequest": {
+        "properties": {
+          "astronaut_id": {
+            "type": "string",
+            "title": "Astronaut Id"
+          },
+          "reviewer_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Reviewer Name",
+            "default": "Anonymous Crewmate"
+          },
+          "mission_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Mission Name",
+            "default": "AI Impact Challenge 2026"
+          },
+          "deadline_score": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Deadline Score"
+          },
+          "contribution_score": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Contribution Score"
+          },
+          "communication_score": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Communication Score"
+          },
+          "dropped_out": {
+            "type": "boolean",
+            "title": "Dropped Out",
+            "default": false
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Comment",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "astronaut_id",
+          "deadline_score",
+          "contribution_score",
+          "communication_score"
+        ],
+        "title": "PeerReviewRequest",
+        "description": "Post-competition peer review submission."
+      },
+      "PeerReviewResponse": {
+        "properties": {
+          "review": {
+            "$ref": "#/components/schemas/PeerReviewItem"
+          },
+          "updated_trust": {
+            "$ref": "#/components/schemas/TrustBreakdown"
+          },
+          "updated_top_crews": {
+            "items": {
+              "$ref": "#/components/schemas/CrewMatch"
+            },
+            "type": "array",
+            "title": "Updated Top Crews"
+          },
+          "review_history": {
+            "items": {
+              "$ref": "#/components/schemas/PeerReviewItem"
+            },
+            "type": "array",
+            "title": "Review History"
+          },
+          "privacy_policy_note": {
+            "type": "string",
+            "title": "Privacy Policy Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "review",
+          "updated_trust",
+          "updated_top_crews",
+          "review_history",
+          "privacy_policy_note"
+        ],
+        "title": "PeerReviewResponse",
+        "description": "Response returned after adding a peer review."
+      },
+      "RecalculateRequest": {
+        "properties": {
+          "astronaut_id": {
+            "type": "string",
+            "title": "Astronaut Id"
+          },
+          "goal": {
+            "type": "string",
+            "enum": [
+              "try_hard",
+              "explore"
+            ],
+            "title": "Goal"
+          },
+          "hours_per_week": {
+            "type": "string",
+            "enum": [
+              "lt5",
+              "5_10",
+              "gt10"
+            ],
+            "title": "Hours Per Week"
+          },
+          "primary_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Dev",
+                  "Data",
+                  "BA",
+                  "Design"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Role"
+          },
+          "radar_scores": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "Dev",
+                    "Data",
+                    "BA",
+                    "Design"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radar Scores"
+          }
+        },
+        "type": "object",
+        "required": [
+          "astronaut_id",
+          "goal",
+          "hours_per_week"
+        ],
+        "title": "RecalculateRequest",
+        "description": "Zero-token real-time filter and human-in-the-loop override request."
+      },
+      "ReviewHistoryResponse": {
+        "properties": {
+          "astronaut_id": {
+            "type": "string",
+            "title": "Astronaut Id"
+          },
+          "trust": {
+            "$ref": "#/components/schemas/TrustBreakdown"
+          },
+          "review_history": {
+            "items": {
+              "$ref": "#/components/schemas/PeerReviewItem"
+            },
+            "type": "array",
+            "title": "Review History"
+          },
+          "privacy_policy_note": {
+            "type": "string",
+            "title": "Privacy Policy Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "astronaut_id",
+          "trust",
+          "review_history",
+          "privacy_policy_note"
+        ],
+        "title": "ReviewHistoryResponse",
+        "description": "Response returned for GET /api/v1/reviews/{astronaut_id}."
+      },
+      "RoleDemandItem": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "Dev",
+              "Data",
+              "BA",
+              "Design"
+            ],
+            "title": "Role"
+          },
+          "open_seats_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Open Seats Count"
+          },
+          "onboarded_astronauts_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Onboarded Astronauts Count"
+          },
+          "net_gap": {
+            "type": "integer",
+            "title": "Net Gap"
+          },
+          "scarcity_level": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "balanced"
+            ],
+            "title": "Scarcity Level"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "open_seats_count",
+          "onboarded_astronauts_count",
+          "net_gap",
+          "scarcity_level"
+        ],
+        "title": "RoleDemandItem",
+        "description": "Per-role supply/demand scarcity telemetry for competition organizers."
+      },
+      "RootResponse": {
+        "properties": {
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "docs": {
+            "type": "string",
+            "title": "Docs"
+          },
+          "health": {
+            "type": "string",
+            "title": "Health"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service",
+          "docs",
+          "health"
+        ],
+        "title": "RootResponse",
+        "description": "Root API directory response."
+      },
+      "SampleCVOption": {
+        "properties": {
+          "sample_id": {
+            "type": "string",
+            "title": "Sample Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "Dev",
+              "Data",
+              "BA",
+              "Design"
+            ],
+            "title": "Role"
+          },
+          "short_bio": {
+            "type": "string",
+            "title": "Short Bio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample_id",
+          "label",
+          "role",
+          "short_bio"
+        ],
+        "title": "SampleCVOption",
+        "description": "Metadata for 1-click sample CV onboarding."
+      },
+      "SkillEvidence": {
+        "properties": {
+          "skill_key": {
+            "type": "string",
+            "title": "Skill Key"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "axis": {
+            "type": "string",
+            "enum": [
+              "Dev",
+              "Data",
+              "BA",
+              "Design"
+            ],
+            "title": "Axis"
+          },
+          "evidence_tier": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Evidence Tier"
+          },
+          "evidence_label": {
+            "type": "string",
+            "enum": [
+              "Mentioned/Coursework",
+              "Academic/Personal Project",
+              "Competition/Deployed",
+              "Internship/Award"
+            ],
+            "title": "Evidence Label"
+          },
+          "radar_score": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 1.5,
+            "title": "Radar Score"
+          },
+          "evidence_quote": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Evidence Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill_key",
+          "display_name",
+          "axis",
+          "evidence_tier",
+          "evidence_label",
+          "radar_score",
+          "evidence_quote"
+        ],
+        "title": "SkillEvidence",
+        "description": "Single canonical skill grounded in CV evidence."
+      },
+      "TrustBreakdown": {
+        "properties": {
+          "base": {
+            "type": "integer",
+            "title": "Base",
+            "default": 40
+          },
+          "edu_email": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Edu Email",
+            "default": 0
+          },
+          "github_or_gitlab": {
+            "type": "integer",
+            "maximum": 15.0,
+            "minimum": 0.0,
+            "title": "Github Or Gitlab",
+            "default": 0
+          },
+          "linkedin": {
+            "type": "integer",
+            "maximum": 15.0,
+            "minimum": 0.0,
+            "title": "Linkedin",
+            "default": 0
+          },
+          "portfolio": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Portfolio",
+            "default": 0
+          },
+          "detected_links": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Detected Links"
+          },
+          "link_verifications": {
+            "items": {
+              "$ref": "#/components/schemas/VerifiedLinkStatus"
+            },
+            "type": "array",
+            "title": "Link Verifications"
+          },
+          "base_trust_score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 40.0,
+            "title": "Base Trust Score"
+          },
+          "prior_rating": {
+            "type": "number",
+            "maximum": 4.6,
+            "minimum": 3.2,
+            "title": "Prior Rating"
+          },
+          "effective_rating": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Effective Rating"
+          },
+          "review_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Review Count",
+            "default": 0
+          },
+          "dropout_incidents": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Dropout Incidents",
+            "default": 0
+          },
+          "badge_label": {
+            "type": "string",
+            "title": "Badge Label"
+          },
+          "badge_tone": {
+            "type": "string",
+            "enum": [
+              "emerald",
+              "cyan",
+              "amber",
+              "rose"
+            ],
+            "title": "Badge Tone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "base_trust_score",
+          "prior_rating",
+          "effective_rating",
+          "badge_label",
+          "badge_tone"
+        ],
+        "title": "TrustBreakdown",
+        "description": "Deterministic CV trust signals + live link checks + Bayesian-smoothed peer rating."
+      },
+      "UsageTelemetry": {
+        "properties": {
+          "execution_mode": {
+            "type": "string",
+            "enum": [
+              "live_ai",
+              "live_ai_vision",
+              "cached_sha256",
+              "cached_sample",
+              "rule_fallback"
+            ],
+            "title": "Execution Mode"
+          },
+          "model_name": {
+            "type": "string",
+            "title": "Model Name"
+          },
+          "prompt_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Prompt Tokens",
+            "default": 0
+          },
+          "output_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Output Tokens",
+            "default": 0
+          },
+          "total_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Tokens",
+            "default": 0
+          },
+          "latency_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Latency Ms",
+            "default": 0
+          },
+          "cache_hit": {
+            "type": "boolean",
+            "title": "Cache Hit",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "execution_mode",
+          "model_name"
+        ],
+        "title": "UsageTelemetry",
+        "description": "Real execution mode, token usage, latency, and cache hit telemetry."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VerifiedLinkStatus": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "github_gitlab",
+              "linkedin",
+              "portfolio",
+              "edu_email",
+              "other"
+            ],
+            "title": "Platform"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified_live",
+              "broken_or_fake",
+              "bot_protected_format_valid",
+              "domain_matched_otp_pending",
+              "unreachable_unverified",
+              "skipped_test_mode"
+            ],
+            "title": "Status"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "points_awarded": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Points Awarded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "platform",
+          "status",
+          "points_awarded"
+        ],
+        "title": "VerifiedLinkStatus",
+        "description": "Anti-spoofing verification result for a single link or academic domain."
+      }
+    }
+  }
+}
