@@ -14,7 +14,7 @@ __pycache__/
 
 # Local secrets & runtime data
 .env
-data/
+/data/
 *.db
 *.db-wal
 *.db-shm
